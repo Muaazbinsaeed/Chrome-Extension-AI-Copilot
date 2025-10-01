@@ -187,7 +187,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
                        // Open ChatGPT in popup window
                        const popup = await chrome.windows.create({
-                           url: 'https://chat.openai.com/',
+                           url: 'https://chatgpt.com/',
                            type: 'popup',
                            width: 500,
                            height: 700
@@ -212,6 +212,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                    func: (payload) => {
                                        // Automation inside ChatGPT page
                                        (async () => {
+                                           const ready = () => new Promise((res) => {
+                                               if (document.readyState === 'complete' || document.readyState === 'interactive') res();
+                                               else document.addEventListener('DOMContentLoaded', () => res(), { once: true });
+                                           });
+                                           await ready();
+
                                            const waitFor = (sel, timeout = 20000) => new Promise((resolve, reject) => {
                                                const t0 = Date.now();
                                                const timer = setInterval(() => {
@@ -221,8 +227,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                }, 200);
                                            });
 
-                                           // Detect login requirement (basic): if input not present, bail
-                                           const inputSelector = 'textarea, div[contenteditable="true"]';
+                                           // Prefer modern ChatGPT selectors
+                                           const selectors = [
+                                               'textarea[data-testid="prompt-textarea"]',
+                                               'textarea[placeholder*="Message"]',
+                                               'div[contenteditable="true"]',
+                                               'textarea'
+                                           ];
+                                           const inputSelector = selectors.join(', ');
                                            let inputEl;
                                            try {
                                                inputEl = await waitFor(inputSelector, 15000);
@@ -233,12 +245,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
                                            const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
 
+                                           // Use native setter so React/Next detects the change
                                            const setValue = (el, text) => {
-                                               if ('value' in el) {
-                                                   el.value = text;
-                                                   el.dispatchEvent(new Event('input', { bubbles: true }));
-                                                   el.dispatchEvent(new Event('change', { bubbles: true }));
-                                               } else if (el.isContentEditable) {
+                                               if (el && 'value' in el) {
+                                                   const proto = Object.getPrototypeOf(el);
+                                                   const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+                                                   if (desc && desc.set) {
+                                                       desc.set.call(el, text);
+                                                   } else {
+                                                       el.value = text;
+                                                   }
+                                                   el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                                                   el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                               } else if (el && el.isContentEditable) {
                                                    el.focus();
                                                    document.execCommand('selectAll', false, null);
                                                    document.execCommand('insertText', false, text);
@@ -246,17 +265,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                            };
 
                                            setValue(inputEl, compose);
-                                           // Press Enter to send (simulate)
-                                           const ke = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true });
-                                           inputEl.dispatchEvent(ke);
+                                           // Prefer clicking the send button if present, else press Enter
+                                           const trySend = async () => {
+                                               const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i]');
+                                               if (sendBtn) {
+                                                   sendBtn.click();
+                                                   return true;
+                                               }
+                                               inputEl.focus();
+                                               const ke = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true });
+                                               inputEl.dispatchEvent(ke);
+                                               return true;
+                                           };
+                                           await trySend();
 
                                            // Observe response container
-                                           const convoRootSel = '[data-testid="conversation-turn"], main, .flex.flex-col';
+                                           const convoRootSel = '[data-testid="conversation-turn"], main, .flex.flex-col, .react-scroll-to-bottom--css';
                                            const root = document.querySelector(convoRootSel) || document.body;
                                            let lastText = '';
                                            const donePromise = new Promise(resolve => {
                                                const obs = new MutationObserver(() => {
-                                                   const candidates = Array.from(document.querySelectorAll('div.markdown, .prose, article'));
+                                                   const candidates = Array.from(document.querySelectorAll('div.markdown, .prose, article, [data-message-author-role="assistant"]'));
                                                    const last = candidates[candidates.length - 1];
                                                    if (last) {
                                                        const text = last.innerText || last.textContent || '';
@@ -265,7 +294,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                            // Heuristic: stabilized if no changes for 1200ms and no "Stop generating"
                                                            clearTimeout(window.__ext_ai_timer);
                                                            window.__ext_ai_timer = setTimeout(() => {
-                                                               const stopBtn = document.querySelector('button:has(svg[aria-label="Stop generating"])');
+                                                               const stopBtn = document.querySelector('button:has(svg[aria-label="Stop generating"]) , button[aria-label*="Stop" i]');
                                                                if (!stopBtn) {
                                                                    resolve(text);
                                                                }
