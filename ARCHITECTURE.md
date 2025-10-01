@@ -176,6 +176,59 @@ User Clicks "➕ Add" Button
     └─────────────┘
 ```
 
+### 3. Context Summarization Flow
+```
+User Clicks "📝 Summarize & Add" Button
+           │
+           ▼
+    ┌─────────────┐
+    │ sidepanel.js│
+    │ summarize-  │
+    │ Context()   │
+    └─────────────┘
+           │
+           │ 1. Get context from background
+           ▼
+    ┌─────────────┐
+    │ background.js│
+    │ getContext  │
+    └─────────────┘
+           │
+           │ 2. Generate intelligent summary
+           ▼
+    ┌─────────────┐
+    │ sidepanel.js│
+    │ generate-   │
+    │ Context-    │
+    │ Summary()   │
+    └─────────────┘
+           │
+           │ 3. Extract key information
+           ▼
+    ┌─────────────┐
+    │ Page Info   │
+    │ + Textbox   │
+    │ + Conversation│
+    │ + Key Words │
+    └─────────────┘
+           │
+           │ 4. Add to text field
+           ▼
+    ┌─────────────┐
+    │ sidepanel.js│
+    │ Update Text │
+    │ Field       │
+    └─────────────┘
+           │
+           │ 5. Save updated text
+           ▼
+    ┌─────────────┐
+    │ background.js│
+    │ saveInsert- │
+    │ Text()      │
+    └─────────────┘
+```
+
 ### 3. Text Insertion Flow
 ```
 User Clicks "📝 Insert" Button

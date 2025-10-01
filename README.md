@@ -8,6 +8,7 @@ A Chrome extension that automatically detects textboxes on web pages, scrapes co
 - **Smart Textbox Detection**: Automatically detects textboxes, textareas, and input fields on any webpage
 - **Triple Button System**: Adds "➕ Add", "📋 Open", and "📝 Insert" buttons directly to textboxes
 - **Context Scraping**: Intelligently scrapes conversation content and page context
+- **Context Summarization**: Generates intelligent summaries from scraped context and adds to text field
 - **Sensitive Data Redaction**: Automatically redacts passwords, emails, phone numbers, and other sensitive data
 - **Text Injection**: Insert custom text into any textbox with a single click
 - **Cross-tab Synchronization**: Text updates are synchronized across all open tabs
@@ -16,6 +17,7 @@ A Chrome extension that automatically detects textboxes on web pages, scrapes co
 - **Conversation Detection**: Smart selectors to find chat/conversation containers
 - **Page Metadata**: Captures URL, title, domain, timestamp, and meta information
 - **Textbox Context**: Scrapes surrounding text and form element details
+- **Intelligent Summarization**: Generates structured summaries with key information extraction
 - **Privacy Protection**: Automatic redaction of sensitive information using regex patterns
 - **Organized Display**: Context is displayed in color-coded sections in the side panel
 
@@ -60,7 +62,7 @@ Chrome-Extension-ai-chatbot/
    - Click the green "📝 Insert" button next to any textbox
    - Your text will be inserted at the cursor position
 
-### **2. Context Scraping (New Feature)**
+### **2. Context Scraping & Summarization**
 1. **Scrape conversation context**:
    - Visit any webpage with conversations, chats, or forms
    - Click the orange "➕ Add" button next to any textbox
@@ -73,11 +75,18 @@ Chrome-Extension-ai-chatbot/
    - **🔍 Textbox Context**: Surrounding text and form elements
    - **💬 Conversation**: Scraped conversation content (redacted)
 
-3. **Clear context**:
+3. **Generate intelligent summary**:
+   - Click the purple "📝 Summarize & Add" button
+   - The extension generates a structured summary with key information
+   - Summary is automatically added to your "Text to Insert" field
+   - Includes page info, conversation highlights, and key context words
+
+4. **Clear context**:
    - Click "🗑️ Clear Context" to remove scraped data
 
 ### **3. Button Functions**
 - **➕ Add** (Orange): Scrape conversation context from the current page
+- **📝 Summarize & Add** (Purple): Generate intelligent summary from scraped context
 - **📋 Open** (Blue): Open the side panel
 - **📝 Insert** (Green): Insert your saved text into textboxes
 
@@ -237,7 +246,15 @@ See `TROUBLESHOOTING.md` for detailed debugging information.
 
 ## 📝 Changelog
 
-### **Version 2.2 (Current)**
+### **Version 2.3 (Current)**
+- ✅ **Added**: Context summarization with intelligent information extraction
+- ✅ **Added**: Purple "📝 Summarize & Add" button for context summarization
+- ✅ **Added**: Structured summary generation with key information highlighting
+- ✅ **Added**: Automatic summary integration into text insertion workflow
+- ✅ **Enhanced**: Smart content filtering to focus on meaningful information
+- ✅ **Improved**: Context display with summarization capabilities
+
+### **Version 2.2**
 - ✅ **Added**: Context scraping functionality with smart conversation detection
 - ✅ **Added**: Sensitive data redaction with comprehensive regex patterns
 - ✅ **Added**: Triple button system (Add, Open, Insert)
