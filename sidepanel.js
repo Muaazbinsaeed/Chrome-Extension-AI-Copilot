@@ -314,16 +314,43 @@ function clearContext() {
     });
 }
 
-       // AI Generate - Open AI chat interface
+       // AI Generate - Open ChatGPT in new window with automation
        function aiGenerate() {
-           console.log('Opening AI chat interface...');
+           console.log('Starting ChatGPT window automation...');
            
-           // Show AI chat section
-           const aiChatSection = document.getElementById('ai-chat-section');
-           if (aiChatSection) {
-               aiChatSection.style.display = 'block';
-               showStatusMessage('AI Assistant opened! You can now chat with AI or generate responses.', false);
-           }
+           // Get current context
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context for AI generation:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not get context for AI generation', true);
+                   return;
+               }
+               
+               const context = response && response.context;
+               if (!context) {
+                   showStatusMessage('No context available for AI generation', true);
+                   return;
+               }
+               
+               // Generate context summary for ChatGPT
+               const contextSummary = generateContextSummary(context);
+               
+               // Send to background script to open ChatGPT window
+               chrome.runtime.sendMessage({ 
+                   action: 'openChatGPTWindow', 
+                   context: contextSummary 
+               }, (response) => {
+                   if (chrome.runtime.lastError) {
+                       console.error('Error opening ChatGPT window:', chrome.runtime.lastError);
+                       showStatusMessage('Error: Could not open ChatGPT window', true);
+                   } else {
+                       console.log('ChatGPT window opened successfully');
+                       showStatusMessage('ChatGPT window opened! Context sent. Waiting for AI response...', false);
+                   }
+               });
+           });
        }
 
        // AI Chat Functions
