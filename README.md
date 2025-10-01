@@ -1,12 +1,15 @@
-# Simple Chrome Extension Side Panel
+# Smart Chrome Extension Side Panel
 
-A minimal Chrome extension that opens a side panel with sample text and interactive buttons when clicked.
+A Chrome extension that opens a side panel and automatically detects textboxes on web pages, adding buttons to open the side panel directly from text inputs.
 
 ## 🚀 Features
 
 - **Side Panel**: Opens on the right side of Chrome when extension icon is clicked
+- **Smart Textbox Detection**: Automatically detects textboxes, textareas, and input fields on web pages
+- **Inline Buttons**: Adds "📋 Open Side Panel" buttons directly to textboxes
 - **Interactive Buttons**: Test button shows a message, Update Time button refreshes the clock
 - **Real-time Clock**: Displays current time and updates every second
+- **Dynamic Detection**: Detects new textboxes added to pages dynamically
 - **Simple Design**: Clean, minimal interface
 
 ## 📁 Project Structure
@@ -14,7 +17,8 @@ A minimal Chrome extension that opens a side panel with sample text and interact
 ```
 Chrome-Extension-ai-chatbot/
 ├── manifest.json      # Extension configuration
-├── background.js      # Background script (handles extension icon clicks)
+├── background.js      # Background script (handles extension icon clicks and messages)
+├── content.js         # Content script (detects textboxes and adds buttons)
 ├── sidepanel.html     # Side panel HTML interface
 ├── sidepanel.js       # Side panel JavaScript functionality
 └── README.md          # This file
@@ -32,16 +36,26 @@ Chrome-Extension-ai-chatbot/
 
 ### Files Explained:
 
-- **`manifest.json`**: Tells Chrome this is an extension with side panel permission
-- **`background.js`**: Listens for extension icon clicks and opens the side panel
+- **`manifest.json`**: Extension configuration with side panel and content script permissions
+- **`background.js`**: Handles extension icon clicks and messages from content script
+- **`content.js`**: Detects textboxes on web pages and adds inline buttons
 - **`sidepanel.html`**: The user interface that appears in the side panel
 - **`sidepanel.js`**: Handles button clicks and time updates
 
+### How Textbox Detection Works:
+1. **Content script loads** on every web page
+2. **Scans for textboxes** (input fields, textareas, etc.)
+3. **Adds inline buttons** next to each textbox
+4. **Watches for new textboxes** added dynamically to the page
+5. **Button click** sends message to background script
+6. **Background script** opens the side panel
+
 ### Simple Flow:
-1. User clicks extension icon → `background.js` detects click
-2. `background.js` opens `sidepanel.html` in side panel
-3. `sidepanel.js` loads and sets up buttons and clock
-4. User can interact with buttons and see real-time updates
+1. User visits a webpage → `content.js` detects textboxes and adds buttons
+2. User clicks "📋 Open Side Panel" button → `content.js` sends message to `background.js`
+3. `background.js` opens `sidepanel.html` in side panel
+4. `sidepanel.js` loads and sets up buttons and clock
+5. User can interact with buttons and see real-time updates
 
 ## 🔧 Requirements
 

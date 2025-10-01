@@ -9,7 +9,25 @@ chrome.runtime.onInstalled.addListener((details) => {
 // Handle extension icon click
 chrome.action.onClicked.addListener(async (tab) => {
     console.log('Extension icon clicked for tab:', tab.id);
-    
+    await openSidePanel(tab.id);
+});
+
+// Handle message from content script
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'openSidePanel') {
+        console.log('Opening side panel from content script');
+        openSidePanel(sender.tab.id).then(() => {
+            sendResponse({ success: true });
+        }).catch((error) => {
+            console.error('Error opening side panel from content script:', error);
+            sendResponse({ success: false, error: error.message });
+        });
+        return true; // Keep message channel open for async response
+    }
+});
+
+// Function to open side panel
+async function openSidePanel(tabId) {
     try {
         // Check if side panel API is available
         if (typeof chrome.sidePanel === 'undefined') {
@@ -18,13 +36,13 @@ chrome.action.onClicked.addListener(async (tab) => {
         }
         
         // Open side panel
-        await chrome.sidePanel.open({ tabId: tab.id });
-        console.log('Side panel opened successfully');
+        await chrome.sidePanel.open({ tabId: tabId });
+        console.log('Side panel opened successfully for tab:', tabId);
         
     } catch (error) {
         console.error('Error opening side panel:', error);
     }
-});
+}
 
 // Set up side panel behavior on startup
 chrome.runtime.onStartup.addListener(async () => {
