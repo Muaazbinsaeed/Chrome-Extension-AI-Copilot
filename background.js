@@ -243,31 +243,72 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                return;
                                            }
 
-                                           const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
+                                          const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
 
-                                           // Use native setter so React/Next detects the change
-                                           const setValue = (el, text) => {
-                                               if (el && 'value' in el) {
-                                                   const proto = Object.getPrototypeOf(el);
-                                                   const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-                                                   if (desc && desc.set) {
-                                                       desc.set.call(el, text);
-                                                   } else {
-                                                       el.value = text;
-                                                   }
-                                                   el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-                                                   el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                                               } else if (el && el.isContentEditable) {
-                                                   el.focus();
-                                                   document.execCommand('selectAll', false, null);
-                                                   document.execCommand('insertText', false, text);
-                                               }
-                                           };
+                                          const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-                                           setValue(inputEl, compose);
+                                          // Multi-strategy setter for React-controlled inputs
+                                          const setValueRobust = async (el, text) => {
+                                              if (!el) return false;
+                                              el.focus();
+                                              // Strategy 1: Native value setter + input/change (React)
+                                              try {
+                                                  if ('value' in el) {
+                                                      const proto = Object.getPrototypeOf(el);
+                                                      const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+                                                      if (desc && typeof desc.set === 'function') {
+                                                          desc.set.call(el, text);
+                                                      } else {
+                                                          el.value = text;
+                                                      }
+                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertFromPaste', data: text }));
+                                                      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                                      await sleep(100);
+                                                      if ((el.value || '').length >= Math.min(text.length, 50)) return true;
+                                                  }
+                                              } catch (_) {}
+                                              // Strategy 2: setRangeText
+                                              try {
+                                                  if (typeof el.setRangeText === 'function') {
+                                                      el.setRangeText(text, 0, (el.value || '').length, 'end');
+                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+                                                      await sleep(100);
+                                                      if ((el.value || '').length >= Math.min(text.length, 50)) return true;
+                                                  }
+                                              } catch (_) {}
+                                              // Strategy 3: contentEditable
+                                              try {
+                                                  if (el.isContentEditable) {
+                                                      el.focus();
+                                                      document.execCommand('selectAll', false, null);
+                                                      document.execCommand('insertText', false, text);
+                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+                                                      await sleep(100);
+                                                      return true;
+                                                  }
+                                              } catch (_) {}
+                                              // Strategy 4: character-by-character fallback
+                                              try {
+                                                  el.focus();
+                                                  const str = String(text).slice(0, 8000);
+                                                  for (let i = 0; i < str.length; i++) {
+                                                      const ch = str[i];
+                                                      const before = el.value || '';
+                                                      el.value = before + ch;
+                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: ch }));
+                                                      if (i % 200 === 0) await sleep(0);
+                                                  }
+                                                  await sleep(100);
+                                                  return true;
+                                              } catch (_) {}
+                                              return false;
+                                          };
+
+                                          await setValueRobust(inputEl, compose);
+                                          await sleep(150);
                                            // Prefer clicking the send button if present, else press Enter
                                            const trySend = async () => {
-                                               const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i]');
+                                              const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i], button:has(svg[aria-label*="Send" i])');
                                                if (sendBtn) {
                                                    sendBtn.click();
                                                    return true;
