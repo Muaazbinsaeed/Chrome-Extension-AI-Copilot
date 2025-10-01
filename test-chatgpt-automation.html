@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatGPT Automation Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        .button:hover {
+            background: #1976D2;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        .status.success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #bbdefb;
+        }
+        .log {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ChatGPT Automation Test</h1>
+        
+        <div class="test-section">
+            <h2>Test ChatGPT Window Automation</h2>
+            <p>This will test the ChatGPT window automation by opening a window, sending context, and monitoring for responses.</p>
+            
+            <button id="test-automation" class="button">🤖 Test ChatGPT Automation</button>
+            <button id="clear-log" class="button">🗑️ Clear Log</button>
+            
+            <div id="status" class="status"></div>
+            
+            <div class="log" id="log">
+                <div>Ready to test ChatGPT automation...</div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>Manual Test Steps</h2>
+            <ol>
+                <li>Click "Test ChatGPT Automation" button</li>
+                <li>Watch for ChatGPT window to open</li>
+                <li>Check if context is automatically sent</li>
+                <li>Wait for AI response</li>
+                <li>Verify window closes automatically</li>
+                <li>Check if response appears in extension</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `<div>[${timestamp}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+            statusDiv.style.display = 'block';
+        }
+        
+        function clearLog() {
+            document.getElementById('log').innerHTML = '<div>Log cleared...</div>';
+        }
+        
+        // Test ChatGPT automation
+        document.getElementById('test-automation').addEventListener('click', () => {
+            log('Starting ChatGPT automation test...');
+            showStatus('Testing ChatGPT automation...', 'info');
+            
+            // Simulate context data
+            const testContext = {
+                pageInfo: {
+                    title: 'Test Page',
+                    url: 'https://example.com',
+                    domain: 'example.com'
+                },
+                conversation: 'This is a test conversation about web development and automation.',
+                textboxContext: 'User is asking about implementing ChatGPT automation in a Chrome extension.'
+            };
+            
+            // Send message to extension
+            if (typeof chrome !== 'undefined' && chrome.runtime) {
+                chrome.runtime.sendMessage({
+                    action: 'openChatGPTWindow',
+                    context: JSON.stringify(testContext)
+                }, (response) => {
+                    if (chrome.runtime.lastError) {
+                        log('Error: ' + chrome.runtime.lastError.message);
+                        showStatus('Error: ' + chrome.runtime.lastError.message, 'error');
+                    } else {
+                        log('ChatGPT window opened successfully');
+                        showStatus('ChatGPT window opened! Check for automation...', 'success');
+                    }
+                });
+            } else {
+                log('Chrome extension API not available');
+                showStatus('Chrome extension API not available', 'error');
+            }
+        });
+        
+        // Clear log
+        document.getElementById('clear-log').addEventListener('click', clearLog);
+        
+        // Listen for messages from extension
+        if (typeof chrome !== 'undefined' && chrome.runtime) {
+            chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+                if (request.action === 'aiResponse') {
+                    log('AI Response received: ' + request.response.substring(0, 100) + '...');
+                    showStatus('AI Response received!', 'success');
+                }
+            });
+        }
+        
+        log('Test page loaded and ready');
+    </script>
+</body>
+</html>

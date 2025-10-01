@@ -348,6 +348,13 @@ function clearContext() {
                    } else {
                        console.log('ChatGPT window opened successfully');
                        showStatusMessage('ChatGPT window opened! Context sent. Waiting for AI response...', false);
+                       
+                       // Show progress indicator
+                       const statusDiv = document.getElementById('status-message');
+                       if (statusDiv) {
+                           statusDiv.innerHTML = '🔄 ChatGPT window opened! Sending context and waiting for response...';
+                           statusDiv.style.display = 'block';
+                       }
                    }
                });
            });
@@ -460,11 +467,18 @@ function clearContext() {
            }
        }
        
-       // Listen for AI response from ChatGPT (legacy)
+       // Listen for AI response from ChatGPT
        function listenForAIResponse() {
            chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                if (request.action === 'aiResponse') {
                    console.log('Received AI response:', request.response);
+                   
+                   // Update status message
+                   const statusDiv = document.getElementById('status-message');
+                   if (statusDiv) {
+                       statusDiv.innerHTML = '✅ AI response received! Adding to text field...';
+                       statusDiv.style.display = 'block';
+                   }
                    
                    // Add AI response to text field
                    const textarea = document.getElementById('custom-text');
@@ -476,6 +490,14 @@ function clearContext() {
                        
                        // Save the updated text
                        saveText();
+                       
+                       // Update status message
+                       if (statusDiv) {
+                           statusDiv.innerHTML = '✅ AI response received and added to text field!';
+                           statusDiv.style.backgroundColor = '#e8f5e8';
+                           statusDiv.style.color = '#2e7d32';
+                           statusDiv.style.border = '1px solid #c8e6c9';
+                       }
                        
                        showStatusMessage('AI response received and added to text field!', false);
                    } else {
