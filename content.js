@@ -116,6 +116,58 @@ function addButtonToTextbox(textbox) {
     console.log('Buttons added to textbox');
 }
 
+// Function to show context invalidated message
+function showContextInvalidatedMessage() {
+    // Create a notification element
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: #ff5722;
+        color: white;
+        padding: 15px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        z-index: 10000;
+        font-family: Arial, sans-serif;
+        font-size: 14px;
+        max-width: 350px;
+        line-height: 1.4;
+    `;
+    
+    notification.innerHTML = `
+        <div style="font-weight: bold; margin-bottom: 8px;">⚠️ Extension Needs Reload</div>
+        <div style="margin-bottom: 10px;">The extension was updated and needs to be reloaded to work properly.</div>
+        <div style="font-size: 12px; opacity: 0.9;">
+            <strong>Steps:</strong><br>
+            1. Go to chrome://extensions/<br>
+            2. Find "Smart Side Panel"<br>
+            3. Click the reload button (🔄)<br>
+            4. Refresh this page
+        </div>
+        <button onclick="this.parentElement.remove()" style="
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 8px;
+            font-size: 12px;
+        ">Dismiss</button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Auto-remove after 30 seconds
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    }, 30000);
+}
+
 // Function to open side panel
 function openSidePanel() {
     try {
@@ -124,15 +176,24 @@ function openSidePanel() {
             chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
                 if (chrome.runtime.lastError) {
                     console.error('Error opening side panel:', chrome.runtime.lastError);
+                    
+                    // Check if it's a context invalidation error
+                    if (chrome.runtime.lastError.message.includes('Extension context invalidated')) {
+                        showContextInvalidatedMessage();
+                    }
                 } else {
                     console.log('Side panel opened');
                 }
             });
         } else {
             console.warn('Chrome runtime not available - extension may have been reloaded');
+            showContextInvalidatedMessage();
         }
     } catch (error) {
         console.error('Error sending message to background script:', error);
+        if (error.message.includes('Extension context invalidated')) {
+            showContextInvalidatedMessage();
+        }
     }
 }
 
@@ -270,6 +331,12 @@ function addContextToSidebar(textbox) {
                 }, (response) => {
                     if (chrome.runtime.lastError) {
                         console.error('Error sending context to background:', chrome.runtime.lastError);
+                        
+                        // Check if it's a context invalidation error
+                        if (chrome.runtime.lastError.message.includes('Extension context invalidated')) {
+                            console.warn('Extension context invalidated - extension needs to be reloaded');
+                            showContextInvalidatedMessage();
+                        }
                     } else {
                         console.log('Context sent to background successfully');
                         // Open side panel to show the context
@@ -278,9 +345,13 @@ function addContextToSidebar(textbox) {
                 });
             } else {
                 console.warn('Chrome runtime not available - cannot send context');
+                showContextInvalidatedMessage();
             }
         } catch (error) {
             console.error('Error sending context to background script:', error);
+            if (error.message.includes('Extension context invalidated')) {
+                showContextInvalidatedMessage();
+            }
         }
         
     } catch (error) {
@@ -302,6 +373,11 @@ function insertTextToField(textbox) {
             chrome.runtime.sendMessage({ action: 'getInsertText' }, (response) => {
                 if (chrome.runtime.lastError) {
                     console.error('Error getting text from background:', chrome.runtime.lastError);
+                    
+                    // Check if it's a context invalidation error
+                    if (chrome.runtime.lastError.message.includes('Extension context invalidated')) {
+                        showContextInvalidatedMessage();
+                    }
                     return;
                 }
                 
@@ -311,9 +387,13 @@ function insertTextToField(textbox) {
             });
         } else {
             console.warn('Chrome runtime not available - using cached text only');
+            showContextInvalidatedMessage();
         }
     } catch (error) {
         console.error('Error getting text from background script:', error);
+        if (error.message.includes('Extension context invalidated')) {
+            showContextInvalidatedMessage();
+        }
     }
 }
 

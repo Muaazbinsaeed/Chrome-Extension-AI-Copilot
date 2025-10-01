@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Smart Side Panel",
-  "version": "2.5",
+  "version": "2.6",
   "description": "Smart text injection tool that detects textboxes and allows custom text insertion with context scraping and privacy protection",
         "permissions": [
             "sidePanel",
@@ -11,6 +11,11 @@
             "scripting",
             "clipboardWrite",
             "windows"
+        ],
+        "host_permissions": [
+            "https://chatgpt.com/*",
+            "https://chat.openai.com/*",
+            "https://*.openai.com/*"
         ],
   "action": {
     "default_title": "Open Side Panel"
