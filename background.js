@@ -212,18 +212,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                    func: (payload) => {
                                        // Automation inside ChatGPT page
                                        (async () => {
+                                           console.log('[EXT] Starting ChatGPT automation...');
                                            const ready = () => new Promise((res) => {
                                                if (document.readyState === 'complete' || document.readyState === 'interactive') res();
                                                else document.addEventListener('DOMContentLoaded', () => res(), { once: true });
                                            });
                                            await ready();
+                                           console.log('[EXT] DOM ready');
 
                                            const waitFor = (sel, timeout = 20000) => new Promise((resolve, reject) => {
                                                const t0 = Date.now();
                                                const timer = setInterval(() => {
                                                    const el = document.querySelector(sel);
-                                                   if (el) { clearInterval(timer); resolve(el); }
-                                                   if (Date.now() - t0 > timeout) { clearInterval(timer); reject(new Error('Timeout waiting for ' + sel)); }
+                                                   if (el) { 
+                                                       clearInterval(timer); 
+                                                       console.log('[EXT] Found element:', el);
+                                                       resolve(el); 
+                                                   }
+                                                   if (Date.now() - t0 > timeout) { 
+                                                       clearInterval(timer); 
+                                                       console.error('[EXT] Timeout waiting for:', sel);
+                                                       reject(new Error('Timeout waiting for ' + sel)); 
+                                                   }
                                                }, 200);
                                            });
 
@@ -237,11 +247,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                'div[contenteditable="true"]',
                                                'textarea'
                                            ];
+                                           console.log('[EXT] Looking for input with selectors:', selectors);
                                            const inputSelector = selectors.join(', ');
                                            let inputEl;
                                            try {
                                                inputEl = await waitFor(inputSelector, 15000);
+                                               console.log('[EXT] Input element found:', inputEl.tagName, inputEl.id, inputEl.className);
                                            } catch (e) {
+                                               console.error('[EXT] Input not found:', e);
                                                window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
                                                return;
                                            }
@@ -252,12 +265,18 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
                                            // Multi-strategy setter for React/ProseMirror inputs
                                            const setValueRobust = async (el, text) => {
-                                               if (!el) return false;
+                                               console.log('[EXT] setValueRobust called with text length:', text.length);
+                                               if (!el) {
+                                                   console.error('[EXT] No element provided');
+                                                   return false;
+                                               }
+                                               console.log('[EXT] Element to fill:', el.tagName, el.id, 'isContentEditable:', el.isContentEditable, 'classes:', el.className);
                                                el.focus();
                                                await sleep(100);
                                                
                                                // Strategy 1: ProseMirror contentEditable (most reliable for ChatGPT)
                                                if (el.isContentEditable && el.classList.contains('ProseMirror')) {
+                                                   console.log('[EXT] Using ProseMirror strategy');
                                                    try {
                                                        // Clear existing content
                                                        const range = document.createRange();
@@ -265,25 +284,32 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                        const sel = window.getSelection();
                                                        sel.removeAllRanges();
                                                        sel.addRange(range);
+                                                       console.log('[EXT] Content selected');
                                                        
                                                        // Insert text using execCommand
                                                        const inserted = document.execCommand('insertText', false, text);
+                                                       console.log('[EXT] execCommand insertText result:', inserted);
+                                                       console.log('[EXT] Current textContent length:', (el.textContent || '').length);
                                                        
                                                        if (!inserted || (el.textContent || '').length < 10) {
+                                                           console.log('[EXT] execCommand failed, using DOM manipulation');
                                                            // Fallback: direct DOM manipulation for ProseMirror
                                                            el.innerHTML = '';
                                                            const p = document.createElement('p');
                                                            p.textContent = text;
                                                            el.appendChild(p);
+                                                           console.log('[EXT] DOM manipulation complete, textContent:', el.textContent.substring(0, 100));
                                                        }
                                                        
                                                        // Trigger input events
                                                        el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
                                                        el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                                       console.log('[EXT] Events dispatched');
                                                        await sleep(200);
+                                                       console.log('[EXT] ProseMirror strategy complete, final textContent length:', (el.textContent || '').length);
                                                        return true;
                                                    } catch (e) {
-                                                       console.error('ProseMirror strategy failed:', e);
+                                                       console.error('[EXT] ProseMirror strategy failed:', e);
                                                    }
                                                }
                                                
@@ -319,21 +345,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                return false;
                                            };
 
+                                          console.log('[EXT] About to set value, compose length:', compose.length);
                                           await setValueRobust(inputEl, compose);
+                                          console.log('[EXT] Value set complete, waiting 150ms...');
                                           await sleep(150);
                                            // Prefer clicking the send button if present, else press Enter
                                            const trySend = async () => {
-                                              const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i], button:has(svg[aria-label*="Send" i])');
+                                               console.log('[EXT] Attempting to send message...');
+                                               const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i], button:has(svg[aria-label*="Send" i])');
                                                if (sendBtn) {
+                                                   console.log('[EXT] Send button found, clicking...', sendBtn);
                                                    sendBtn.click();
                                                    return true;
                                                }
+                                               console.log('[EXT] No send button, pressing Enter');
                                                inputEl.focus();
                                                const ke = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true });
                                                inputEl.dispatchEvent(ke);
                                                return true;
                                            };
                                            await trySend();
+                                           console.log('[EXT] Send complete, waiting for response...');
 
                                            // Observe response container
                                            const convoRootSel = '[data-testid="conversation-turn"], main, .flex.flex-col, .react-scroll-to-bottom--css';
