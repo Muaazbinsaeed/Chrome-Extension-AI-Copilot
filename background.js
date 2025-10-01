@@ -199,6 +199,26 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                            chrome.tabs.query({ windowId: popupWindowId }, tabs => resolve(tabs));
                        });
 
+                       // Wait for page to load before injecting
+                       await new Promise((resolve) => {
+                           const checkReady = () => {
+                               chrome.tabs.get(popupTab.id, (tab) => {
+                                   if (chrome.runtime.lastError || !tab) {
+                                       resolve(); // tab closed or error, proceed anyway
+                                       return;
+                                   }
+                                   if (tab.status === 'complete') {
+                                       resolve();
+                                   } else {
+                                       setTimeout(checkReady, 300);
+                                   }
+                               });
+                           };
+                           checkReady();
+                       });
+
+                       console.log('ChatGPT page loaded, starting automation...');
+
                        // Inject automation script after page loads
                        const systemPrompt = 'Summarize the following context and draft a reply. Give 1 reply.';
                        const contextPayload = { systemPrompt, context };

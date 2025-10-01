@@ -381,6 +381,7 @@ function init() {
     const aiGenerateButton = document.getElementById('ai-generate');
     if (aiGenerateButton) {
         aiGenerateButton.addEventListener('click', () => {
+            showStatusMessage('Opening ChatGPT and sending context...', false);
             chrome.runtime.sendMessage({ action: 'aiGenerateFromContext' }, (response) => {
                 if (chrome.runtime.lastError) {
                     console.error('AI generate error:', chrome.runtime.lastError);
@@ -388,7 +389,9 @@ function init() {
                     return;
                 }
                 if (response && response.success) {
-                    showStatusMessage('AI flow started in popup...', false);
+                    showStatusMessage('AI response received! Check "Text to Insert" field.', false);
+                    // Reload the text to show the AI response
+                    loadSavedText();
                 } else {
                     const errorMsg = (response && response.error) ? response.error : 'Unknown error';
                     showStatusMessage(`AI flow failed: ${errorMsg}`, true);
