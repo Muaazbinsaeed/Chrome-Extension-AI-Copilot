@@ -23,10 +23,11 @@ const checkStorageReady = () => {
 };
 checkStorageReady();
 
-// In-memory storage fallback
-let memoryStorage = {
-    insertText: 'Hello from the extension!'
-};
+       // In-memory storage fallback
+       let memoryStorage = {
+           insertText: 'Hello from the extension!',
+           scrapedContext: null
+       };
 
 // Handle extension installation
 chrome.runtime.onInstalled.addListener((details) => {
@@ -103,26 +104,73 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true; // Keep message channel open for async response
     }
     
-    if (request.action === 'broadcastTextUpdate') {
-        console.log('Broadcasting text update to all tabs:', request.text);
-        chrome.tabs.query({}, (tabs) => {
-            console.log('Found tabs for broadcast:', tabs.length);
-            tabs.forEach(tab => {
-                chrome.tabs.sendMessage(tab.id, { 
-                    action: 'textUpdated', 
-                    text: request.text 
-                }, (response) => {
-                    if (chrome.runtime.lastError) {
-                        console.log('No content script in tab:', tab.id, chrome.runtime.lastError.message);
-                    } else {
-                        console.log('Text update sent to tab:', tab.id);
-                    }
-                });
-            });
-        });
-        sendResponse({ success: true });
-        return true;
-    }
+           if (request.action === 'broadcastTextUpdate') {
+               console.log('Broadcasting text update to all tabs:', request.text);
+               chrome.tabs.query({}, (tabs) => {
+                   console.log('Found tabs for broadcast:', tabs.length);
+                   tabs.forEach(tab => {
+                       chrome.tabs.sendMessage(tab.id, { 
+                           action: 'textUpdated', 
+                           text: request.text 
+                       }, (response) => {
+                           if (chrome.runtime.lastError) {
+                               console.log('No content script in tab:', tab.id, chrome.runtime.lastError.message);
+                           } else {
+                               console.log('Text update sent to tab:', tab.id);
+                           }
+                       });
+                   });
+               });
+               sendResponse({ success: true });
+               return true;
+           }
+           
+           if (request.action === 'addContext') {
+               console.log('Received context from content script:', request.context);
+               
+               // Store context in memory
+               memoryStorage.scrapedContext = request.context;
+               console.log('Context stored in memory:', memoryStorage.scrapedContext);
+               
+               // Try to store in persistent storage if available
+               if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+                   chrome.storage.local.set({ scrapedContext: request.context }, () => {
+                       if (chrome.runtime.lastError) {
+                           console.error('Error saving context to persistent storage:', chrome.runtime.lastError);
+                       } else {
+                           console.log('Context saved to persistent storage successfully');
+                       }
+                   });
+               }
+               
+               sendResponse({ success: true });
+               return true;
+           }
+           
+           if (request.action === 'getContext') {
+               console.log('Getting scraped context');
+               
+               // Try storage first, fallback to memory
+               if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+                   chrome.storage.local.get(['scrapedContext'], (result) => {
+                       if (chrome.runtime.lastError) {
+                           console.error('Error getting context from storage:', chrome.runtime.lastError);
+                           console.log('Falling back to memory storage');
+                           sendResponse({ context: memoryStorage.scrapedContext });
+                       } else {
+                           const context = result.scrapedContext || memoryStorage.scrapedContext;
+                           console.log('Retrieved context from storage:', context);
+                           // Update memory storage as backup
+                           memoryStorage.scrapedContext = context;
+                           sendResponse({ context: context });
+                       }
+                   });
+               } else {
+                   console.log('Using memory storage fallback - current context:', memoryStorage.scrapedContext);
+                   sendResponse({ context: memoryStorage.scrapedContext });
+               }
+               return true; // Keep message channel open for async response
+           }
 });
 
 // Function to open side panel

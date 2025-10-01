@@ -91,12 +91,123 @@ function notifyContentScripts(text) {
     });
 }
 
-// Clear text
-function clearText() {
-    const textarea = document.getElementById('custom-text');
-    textarea.value = '';
-    saveText(); // Save empty text
-}
+       // Clear text
+       function clearText() {
+           const textarea = document.getElementById('custom-text');
+           textarea.value = '';
+           saveText(); // Save empty text
+       }
+
+       // Load and display context
+       function loadContext() {
+           console.log('Loading scraped context...');
+           
+           // Send message to background script to get context
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context from background:', chrome.runtime.lastError);
+                   return;
+               }
+               
+               console.log('Loaded context from background:', response);
+               const context = response && response.context;
+               
+               if (context) {
+                   displayContext(context);
+               } else {
+                   console.log('No context available');
+               }
+           });
+       }
+
+       // Display context in the side panel
+       function displayContext(context) {
+           const contextSection = document.getElementById('context-section');
+           const contextContent = document.getElementById('context-content');
+           
+           if (!contextSection || !contextContent) {
+               console.error('Context display elements not found');
+               return;
+           }
+
+           // Show context section
+           contextSection.style.display = 'block';
+
+           // Format context for display
+           let contextHtml = '<div style="margin-bottom: 15px;">';
+           
+           // Page info
+           if (context.pageInfo) {
+               contextHtml += '<div style="margin-bottom: 10px; padding: 8px; background: #e3f2fd; border-radius: 4px;">';
+               contextHtml += '<strong>📄 Page Info:</strong><br>';
+               contextHtml += `<strong>Title:</strong> ${context.pageInfo.title || 'N/A'}<br>`;
+               contextHtml += `<strong>URL:</strong> ${context.pageInfo.url || 'N/A'}<br>`;
+               contextHtml += `<strong>Domain:</strong> ${context.pageInfo.domain || 'N/A'}<br>`;
+               contextHtml += `<strong>Time:</strong> ${context.pageInfo.timestamp || 'N/A'}`;
+               contextHtml += '</div>';
+           }
+
+           // Textbox info
+           if (context.textboxInfo) {
+               contextHtml += '<div style="margin-bottom: 10px; padding: 8px; background: #f3e5f5; border-radius: 4px;">';
+               contextHtml += '<strong>📝 Textbox Info:</strong><br>';
+               contextHtml += `<strong>Type:</strong> ${context.textboxInfo.type || 'N/A'}<br>`;
+               contextHtml += `<strong>Placeholder:</strong> ${context.textboxInfo.placeholder || 'N/A'}<br>`;
+               contextHtml += `<strong>Name:</strong> ${context.textboxInfo.name || 'N/A'}<br>`;
+               contextHtml += `<strong>ID:</strong> ${context.textboxInfo.id || 'N/A'}`;
+               contextHtml += '</div>';
+           }
+
+           // Textbox context
+           if (context.textboxContext) {
+               contextHtml += '<div style="margin-bottom: 10px; padding: 8px; background: #e8f5e8; border-radius: 4px;">';
+               contextHtml += '<strong>🔍 Textbox Context:</strong><br>';
+               contextHtml += `<div style="white-space: pre-wrap; word-wrap: break-word;">${context.textboxContext}</div>`;
+               contextHtml += '</div>';
+           }
+
+           // Conversation content
+           if (context.conversation) {
+               contextHtml += '<div style="margin-bottom: 10px; padding: 8px; background: #fff3e0; border-radius: 4px;">';
+               contextHtml += '<strong>💬 Conversation:</strong><br>';
+               contextHtml += `<div style="white-space: pre-wrap; word-wrap: break-word; max-height: 200px; overflow-y: auto;">${context.conversation}</div>`;
+               contextHtml += '</div>';
+           }
+
+           contextHtml += '</div>';
+
+           contextContent.innerHTML = contextHtml;
+           console.log('Context displayed successfully');
+       }
+
+       // Clear context
+       function clearContext() {
+           const contextSection = document.getElementById('context-section');
+           const contextContent = document.getElementById('context-content');
+           
+           if (contextSection) {
+               contextSection.style.display = 'none';
+           }
+           
+           if (contextContent) {
+               contextContent.innerHTML = '<div id="context-loading">Loading context...</div>';
+           }
+
+           // Clear context from storage
+           chrome.runtime.sendMessage({ 
+               action: 'addContext', 
+               context: null 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error clearing context:', chrome.runtime.lastError);
+               } else {
+                   console.log('Context cleared successfully');
+                   showStatusMessage('Context cleared!', false);
+               }
+           });
+       }
 
 // Load saved text
 function loadSavedText() {
@@ -150,8 +261,17 @@ function init() {
         clearButton.addEventListener('click', clearText);
     }
     
+    // Set up context button listener
+    const clearContextButton = document.getElementById('clear-context');
+    if (clearContextButton) {
+        clearContextButton.addEventListener('click', clearContext);
+    }
+    
     // Load saved text
     loadSavedText();
+    
+    // Load context
+    loadContext();
     
     // Start time updates
     updateTime();

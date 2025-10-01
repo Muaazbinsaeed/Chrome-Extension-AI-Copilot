@@ -91,8 +91,8 @@
         </div>
         
                <div class="sample-text">
-                   <h3>Text Injection Tool</h3>
-                   <p>This side panel allows you to insert custom text into any textbox on web pages. Configure your text below and use the "Insert" buttons that appear next to textboxes.</p>
+                   <h3>Smart Text Injection Tool</h3>
+                   <p>This side panel allows you to insert custom text into any textbox on web pages. Use the "➕ Add" button to scrape context from conversations and forms.</p>
                    
                    <div class="text-input-section">
                        <label for="custom-text"><strong>Text to Insert:</strong></label>
@@ -102,13 +102,20 @@
                        <div id="status-message" style="margin-top: 10px; padding: 8px; border-radius: 4px; display: none;"></div>
                    </div>
                    
+                   <div class="context-section" id="context-section" style="display: none;">
+                       <h4>📋 Scraped Context</h4>
+                       <div id="context-content" style="background: #f8f9fa; padding: 10px; border-radius: 4px; border: 1px solid #e9ecef; max-height: 300px; overflow-y: auto; font-size: 12px; line-height: 1.4;">
+                           <div id="context-loading">Loading context...</div>
+                       </div>
+                       <button id="clear-context" class="button" style="margin-top: 8px; font-size: 12px; padding: 6px 12px;">🗑️ Clear Context</button>
+                   </div>
+                   
                    <p><strong>How to use:</strong></p>
                    <ul>
-                       <li>Type your text in the box above</li>
-                       <li>Click "Save Text" to store it</li>
-                       <li>Visit any webpage with textboxes</li>
-                       <li>Click the green "📝 Insert" button next to any textbox</li>
-                       <li>Your text will be inserted at the cursor position</li>
+                       <li><strong>➕ Add</strong> - Scrape conversation context from the current page</li>
+                       <li><strong>📋 Open</strong> - Open this side panel</li>
+                       <li><strong>📝 Insert</strong> - Insert your saved text into textboxes</li>
+                       <li>Context is automatically redacted for sensitive data</li>
                    </ul>
                </div>
         
