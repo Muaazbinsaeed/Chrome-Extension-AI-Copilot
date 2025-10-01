@@ -1,28 +1,41 @@
-# Smart Chrome Extension - Text Injection Tool
+# Smart Chrome Extension - Context-Aware Text Injection Tool
 
-A Chrome extension that automatically detects textboxes on web pages and allows you to insert custom text with a single click. Features a side panel for text management and real-time text injection across all tabs.
+A Chrome extension that automatically detects textboxes on web pages, scrapes conversation context, and allows intelligent text insertion with privacy protection through automatic sensitive data redaction.
 
 ## 🚀 Features
 
+### **Core Functionality**
 - **Smart Textbox Detection**: Automatically detects textboxes, textareas, and input fields on any webpage
-- **Dual Inline Buttons**: Adds "📋 Open" and "📝 Insert" buttons directly to textboxes
+- **Triple Button System**: Adds "➕ Add", "📋 Open", and "📝 Insert" buttons directly to textboxes
+- **Context Scraping**: Intelligently scrapes conversation content and page context
+- **Sensitive Data Redaction**: Automatically redacts passwords, emails, phone numbers, and other sensitive data
 - **Text Injection**: Insert custom text into any textbox with a single click
-- **Side Panel Management**: Edit and save custom text in a dedicated side panel
-- **Real-time Updates**: Text changes instantly affect all Insert buttons across all tabs
-- **Memory Storage**: Works reliably with in-memory storage fallback
-- **Cross-tab Sync**: Text updates are synchronized across all open tabs
+- **Cross-tab Synchronization**: Text updates are synchronized across all open tabs
+
+### **Context Intelligence**
+- **Conversation Detection**: Smart selectors to find chat/conversation containers
+- **Page Metadata**: Captures URL, title, domain, timestamp, and meta information
+- **Textbox Context**: Scrapes surrounding text and form element details
+- **Privacy Protection**: Automatic redaction of sensitive information using regex patterns
+- **Organized Display**: Context is displayed in color-coded sections in the side panel
+
+### **Storage & Performance**
+- **Memory Storage**: Reliable in-memory storage with Chrome storage API fallback
+- **Real-time Updates**: Instant text updates across all tabs
 - **Dynamic Detection**: Automatically detects new textboxes added to pages
+- **Lightweight**: Minimal resource usage and fast performance
 
 ## 📁 Project Structure
 
 ```
 Chrome-Extension-ai-chatbot/
 ├── manifest.json          # Extension configuration and permissions
-├── background.js          # Background service worker (handles storage and messaging)
-├── content.js            # Content script (detects textboxes and adds buttons)
+├── background.js          # Background service worker (storage & messaging)
+├── content.js            # Content script (textbox detection & context scraping)
 ├── sidepanel.html        # Side panel user interface
-├── sidepanel.js          # Side panel functionality and text management
+├── sidepanel.js          # Side panel functionality and context display
 ├── README.md             # This documentation
+├── ARCHITECTURE.md       # Technical architecture and flow diagrams
 └── TROUBLESHOOTING.md    # Debugging and troubleshooting guide
 ```
 
@@ -36,27 +49,58 @@ Chrome-Extension-ai-chatbot/
 
 ## 🎯 How to Use
 
-### 1. Configure Your Text
-1. **Click the extension icon** in Chrome toolbar to open the side panel
-2. **Type your custom text** in the "Text to Insert" textarea
-3. **Click "💾 Save Text"** to store it
-4. **Click "🗑️ Clear"** to clear the text
+### **1. Basic Text Injection**
+1. **Configure your text** in the side panel:
+   - Type your custom text in the "Text to Insert" textarea
+   - Click "💾 Save Text" to store it
+   - Click "🗑️ Clear" to clear the text
 
-### 2. Insert Text on Web Pages
-1. **Visit any webpage** with textboxes (forms, search boxes, comment fields, etc.)
-2. **Look for the buttons** that appear next to textboxes:
-   - **Blue "📋 Open"** - opens the side panel
-   - **Green "📝 Insert"** - inserts your saved text
-3. **Click the green "📝 Insert" button** to insert your text at the cursor position
+2. **Insert text into textboxes**:
+   - Visit any webpage with textboxes
+   - Click the green "📝 Insert" button next to any textbox
+   - Your text will be inserted at the cursor position
 
-### 3. Real-time Updates
-- **Change text in side panel** and save it
-- **All Insert buttons** across all tabs immediately use the new text
-- **No need to reload** pages or restart the extension
+### **2. Context Scraping (New Feature)**
+1. **Scrape conversation context**:
+   - Visit any webpage with conversations, chats, or forms
+   - Click the orange "➕ Add" button next to any textbox
+   - The extension will automatically scrape and redact sensitive data
+   - The side panel will open showing the organized context
+
+2. **View scraped context**:
+   - **📄 Page Info**: URL, title, domain, timestamp
+   - **📝 Textbox Info**: Type, placeholder, name, ID
+   - **🔍 Textbox Context**: Surrounding text and form elements
+   - **💬 Conversation**: Scraped conversation content (redacted)
+
+3. **Clear context**:
+   - Click "🗑️ Clear Context" to remove scraped data
+
+### **3. Button Functions**
+- **➕ Add** (Orange): Scrape conversation context from the current page
+- **📋 Open** (Blue): Open the side panel
+- **📝 Insert** (Green): Insert your saved text into textboxes
+
+## 🔒 Privacy & Security
+
+### **Automatic Data Redaction**
+The extension automatically redacts sensitive data using regex patterns:
+- **Passwords**: `password[^:]*:\s*[^\s\n]+`
+- **Email Addresses**: Standard email regex pattern
+- **Phone Numbers**: `\d{3}[-.]?\d{3}[-.]?\d{4}`
+- **Order IDs**: `(?:order|orderid|order_id)[^:]*:\s*[A-Za-z0-9-]+`
+- **Credit Cards**: `\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}`
+- **Social Security Numbers**: `\d{3}-?\d{2}-?\d{4}`
+
+### **Data Storage**
+- **Local Only**: All data is stored locally in your browser
+- **No External Transmission**: No data is sent to external servers
+- **Memory Storage**: Works even when Chrome storage API is unavailable
+- **Automatic Cleanup**: Context is cleared when you clear it manually
 
 ## 📋 How It Works
 
-### Architecture Flow
+### **System Architecture**
 
 ```
 ┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
@@ -81,78 +125,139 @@ Chrome-Extension-ai-chatbot/
          │                        │                        │ 6. Update Cache
          │                        │                        │    & Show Buttons
          │                        │                        │
-         │                        │ 7. Get Text Request    │
+         │                        │ 7. Context Scraping    │
          │                        │◄───────────────────────┤
-         │                        │ 8. Return Cached Text  │
-         │                        ├───────────────────────►│
-         │                        │                        │ 9. Insert Text
+         │                        │ 8. Store & Redact      │
+         │                        │    Context Data        │
+         │                        │                        │
+         │ 9. Display Context     │                        │
+         │◄───────────────────────┤                        │
 ```
 
-### File Responsibilities
+### **Context Scraping Flow**
 
-- **`manifest.json`**: Defines extension permissions and file structure
-- **`background.js`**: Handles storage operations and message routing between components
-- **`content.js`**: Detects textboxes, adds buttons, and handles text insertion
-- **`sidepanel.html`**: User interface for text editing and management
-- **`sidepanel.js`**: Manages text input, saving, and communication with background script
+```
+User Clicks "➕ Add" Button
+           │
+           ▼
+    ┌─────────────┐
+    │ content.js  │
+    │ scrape-     │
+    │ Context()   │
+    └─────────────┘
+           │
+           │ 1. Detect conversation containers
+           ▼
+    ┌─────────────┐
+    │ Find Chat/  │
+    │ Conversation│
+    │ Containers  │
+    └─────────────┘
+           │
+           │ 2. Scrape page metadata
+           ▼
+    ┌─────────────┐
+    │ Get Page    │
+    │ Info &      │
+    │ Textbox     │
+    │ Context     │
+    └─────────────┘
+           │
+           │ 3. Redact sensitive data
+           ▼
+    ┌─────────────┐
+    │ Apply       │
+    │ Redaction   │
+    │ Patterns    │
+    └─────────────┘
+           │
+           │ 4. Send to background
+           ▼
+    ┌─────────────┐
+    │ background.js│
+    │ Store &     │
+    │ Organize    │
+    └─────────────┘
+           │
+           │ 5. Display in side panel
+           ▼
+    ┌─────────────┐
+    │ sidepanel.js│
+    │ Show        │
+    │ Context     │
+    └─────────────┘
+```
 
-### Key Technologies
+### **File Responsibilities**
 
-- **Chrome Extension APIs**: Side Panel, Storage, Tabs, Runtime Messaging
-- **Content Scripts**: DOM manipulation and textbox detection
-- **Message Passing**: Communication between extension components
-- **Memory Storage**: Reliable fallback when Chrome storage API is unavailable
-- **Dynamic Detection**: MutationObserver for detecting new textboxes
+- **`manifest.json`**: Extension configuration with side panel and content script permissions
+- **`background.js`**: Handles storage operations, message routing, and context management
+- **`content.js`**: Detects textboxes, scrapes context, redacts sensitive data, and adds buttons
+- **`sidepanel.html`**: User interface with context display sections
+- **`sidepanel.js`**: Manages text input, context display, and communication with background script
 
 ## 🔧 Technical Details
 
-### Storage System
-- **Primary**: In-memory storage (always works)
-- **Secondary**: Chrome storage API (when available)
-- **Fallback**: Graceful degradation to memory-only storage
+### **Context Detection Selectors**
+The extension intelligently finds conversation containers using these selectors:
+- `.conversation`, `.chat`, `.messages`, `.thread`
+- `.discussion`, `.comments`, `.chat-container`
+- `.message-container`, `.conversation-container`
+- `[role="log"]`, `[role="dialog"]`
+- `.chat-messages`, `.conversation-messages`
 
-### Browser Compatibility
+### **Browser Compatibility**
 - **Chrome 114+** (Side Panel API requirement)
 - **All websites** (content script runs on `<all_urls>`)
 - **All input types** (text, email, password, search, textarea, etc.)
 
-### Performance
-- **Lightweight**: Minimal resource usage
-- **Efficient**: Only processes visible textboxes
-- **Fast**: Immediate text insertion with cached data
-- **Reliable**: Works even when storage API fails
+### **Performance Characteristics**
+- **Memory Usage**: Minimal (only caches current text and context)
+- **CPU Usage**: Low (only processes visible textboxes)
+- **Network**: None (all operations are local)
+- **Storage**: Optional (works with or without persistent storage)
+- **Startup Time**: Immediate (memory storage is instant)
+- **Response Time**: < 100ms for text insertion
 
 ## 🐛 Troubleshooting
 
 See `TROUBLESHOOTING.md` for detailed debugging information.
 
-### Quick Fixes
+### **Quick Fixes**
 1. **Reload extension** in `chrome://extensions/`
 2. **Refresh web pages** to reload content scripts
 3. **Check console** for error messages
 4. **Verify Chrome version** is 114 or higher
 
-### Common Issues
+### **Common Issues**
 - **No buttons appear**: Check if extension is enabled and content script is running
 - **Text not inserting**: Verify text is saved in side panel
+- **Context not scraping**: Check if page has conversation containers
 - **Storage errors**: Normal behavior - extension uses memory storage fallback
 
 ## 📝 Changelog
 
-### Version 2.1 (Current)
+### **Version 2.2 (Current)**
+- ✅ **Added**: Context scraping functionality with smart conversation detection
+- ✅ **Added**: Sensitive data redaction with comprehensive regex patterns
+- ✅ **Added**: Triple button system (Add, Open, Insert)
+- ✅ **Added**: Organized context display in side panel
+- ✅ **Enhanced**: Privacy protection with automatic data redaction
+- ✅ **Improved**: Context management and storage system
+
+### **Version 2.1**
 - ✅ **Fixed**: Storage API issues with memory storage fallback
 - ✅ **Added**: Real-time text updates across all tabs
 - ✅ **Improved**: Error handling and user feedback
 - ✅ **Enhanced**: Message passing between extension components
-- ✅ **Optimized**: Text caching for immediate response
 
-### Version 2.0
+### **Version 2.0**
 - ✅ **Added**: Text injection functionality
 - ✅ **Added**: Side panel text management
 - ✅ **Added**: Dual button system (Open + Insert)
 - ✅ **Added**: Cross-tab text synchronization
 
-### Version 1.0
+### **Version 1.0**
 - ✅ **Initial release**: Basic side panel functionality
 - ✅ **Added**: Textbox detection and button injection
 - ✅ **Added**: Side panel with sample content

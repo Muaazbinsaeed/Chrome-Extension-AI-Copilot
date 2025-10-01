@@ -6,12 +6,12 @@ let cachedInsertText = 'Hello from the extension!';
 
 // Sensitive data redaction patterns
 const redactionPatterns = {
-  password: /password[^:]*:\s*[^\s\n]+/gi,
-  email: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
-  phone: /\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g,
-  orderId: /\b(?:order|orderid|order_id)[^:]*:\s*[A-Za-z0-9-]+\b/gi,
-  creditCard: /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g,
-  ssn: /\b\d{3}-?\d{2}-?\d{4}\b/g
+    password: /password[^:]*:\s*[^\s\n]+/gi,
+    email: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
+    phone: /\b\d{3}[-.]?\d{3}[-.]?\d{4}\b/g,
+    orderId: /\b(?:order|orderid|order_id)[^:]*:\s*[A-Za-z0-9-]+\b/gi,
+    creditCard: /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g,
+    ssn: /\b\d{3}-?\d{2}-?\d{4}\b/g
 };
 
 // Function to add buttons to textbox
@@ -34,75 +34,75 @@ function addButtonToTextbox(textbox) {
         z-index: 1000;
     `;
 
-           // Create "Add Context" button
-           const addButton = document.createElement('button');
-           addButton.className = 'add-context-button';
-           addButton.innerHTML = '➕ Add';
-           addButton.style.cssText = `
-               background: #FF9800;
-               color: white;
-               border: none;
-               padding: 4px 8px;
-               border-radius: 4px;
-               font-size: 11px;
-               cursor: pointer;
-               box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-           `;
+    // Create "Add Context" button
+    const addButton = document.createElement('button');
+    addButton.className = 'add-context-button';
+    addButton.innerHTML = '➕ Add';
+    addButton.style.cssText = `
+        background: #FF9800;
+        color: white;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    `;
 
-           // Create "Open Side Panel" button
-           const openButton = document.createElement('button');
-           openButton.className = 'side-panel-button';
-           openButton.innerHTML = '📋 Open';
-           openButton.style.cssText = `
-               background: #2196F3;
-               color: white;
-               border: none;
-               padding: 4px 8px;
-               border-radius: 4px;
-               font-size: 11px;
-               cursor: pointer;
-               box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-           `;
+    // Create "Open Side Panel" button
+    const openButton = document.createElement('button');
+    openButton.className = 'side-panel-button';
+    openButton.innerHTML = '📋 Open';
+    openButton.style.cssText = `
+        background: #2196F3;
+        color: white;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    `;
 
-           // Create "Insert Text" button
-           const insertButton = document.createElement('button');
-           insertButton.className = 'insert-text-button';
-           insertButton.innerHTML = '📝 Insert';
-           insertButton.style.cssText = `
-               background: #4CAF50;
-               color: white;
-               border: none;
-               padding: 4px 8px;
-               border-radius: 4px;
-               font-size: 11px;
-               cursor: pointer;
-               box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-           `;
+    // Create "Insert Text" button
+    const insertButton = document.createElement('button');
+    insertButton.className = 'insert-text-button';
+    insertButton.innerHTML = '📝 Insert';
+    insertButton.style.cssText = `
+        background: #4CAF50;
+        color: white;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        cursor: pointer;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    `;
 
-           // Add click event listeners
-           addButton.addEventListener('click', (e) => {
-               e.preventDefault();
-               e.stopPropagation();
-               addContextToSidebar(textbox);
-           });
+    // Add click event listeners
+    addButton.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        addContextToSidebar(textbox);
+    });
 
-           openButton.addEventListener('click', (e) => {
-               e.preventDefault();
-               e.stopPropagation();
-               openSidePanel();
-           });
+    openButton.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openSidePanel();
+    });
 
-           insertButton.addEventListener('click', (e) => {
-               console.log('Insert button clicked!');
-               e.preventDefault();
-               e.stopPropagation();
-               insertTextToField(textbox);
-           });
+    insertButton.addEventListener('click', (e) => {
+        console.log('Insert button clicked!');
+        e.preventDefault();
+        e.stopPropagation();
+        insertTextToField(textbox);
+    });
 
-           // Add buttons to container
-           buttonContainer.appendChild(addButton);
-           buttonContainer.appendChild(openButton);
-           buttonContainer.appendChild(insertButton);
+    // Add buttons to container
+    buttonContainer.appendChild(addButton);
+    buttonContainer.appendChild(openButton);
+    buttonContainer.appendChild(insertButton);
 
     // Make textbox container relative positioned
     const container = textbox.parentNode;
@@ -116,161 +116,161 @@ function addButtonToTextbox(textbox) {
     console.log('Buttons added to textbox');
 }
 
-       // Function to open side panel
-       function openSidePanel() {
-           // Send message to background script to open side panel
-           chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
-               if (chrome.runtime.lastError) {
-                   console.error('Error opening side panel:', chrome.runtime.lastError);
-               } else {
-                   console.log('Side panel opened');
-               }
-           });
-       }
+// Function to open side panel
+function openSidePanel() {
+    // Send message to background script to open side panel
+    chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error opening side panel:', chrome.runtime.lastError);
+        } else {
+            console.log('Side panel opened');
+        }
+    });
+}
 
-       // Function to redact sensitive data
-       function redactSensitiveData(text) {
-           let redactedText = text;
-           
-           // Apply all redaction patterns
-           Object.entries(redactionPatterns).forEach(([type, pattern]) => {
-               redactedText = redactedText.replace(pattern, `[${type.toUpperCase()}_REDACTED]`);
-           });
-           
-           return redactedText;
-       }
+// Function to redact sensitive data
+function redactSensitiveData(text) {
+    let redactedText = text;
+    
+    // Apply all redaction patterns
+    Object.entries(redactionPatterns).forEach(([type, pattern]) => {
+        redactedText = redactedText.replace(pattern, `[${type.toUpperCase()}_REDACTED]`);
+    });
+    
+    return redactedText;
+}
 
-       // Function to scrape conversation context
-       function scrapeConversationContext(textbox) {
-           console.log('Scraping conversation context...');
-           
-           // Get page metadata
-           const pageInfo = {
-               url: window.location.href,
-               title: document.title,
-               domain: window.location.hostname,
-               timestamp: new Date().toISOString(),
-               metaDescription: document.querySelector('meta[name="description"]')?.content || '',
-               metaKeywords: document.querySelector('meta[name="keywords"]')?.content || ''
-           };
+// Function to scrape conversation context
+function scrapeConversationContext(textbox) {
+    console.log('Scraping conversation context...');
+    
+    // Get page metadata
+    const pageInfo = {
+        url: window.location.href,
+        title: document.title,
+        domain: window.location.hostname,
+        timestamp: new Date().toISOString(),
+        metaDescription: document.querySelector('meta[name="description"]')?.content || '',
+        metaKeywords: document.querySelector('meta[name="keywords"]')?.content || ''
+    };
 
-           // Get visible conversation area (prioritize common chat/conversation containers)
-           const conversationSelectors = [
-               '.conversation',
-               '.chat',
-               '.messages',
-               '.thread',
-               '.discussion',
-               '.comments',
-               '.chat-container',
-               '.message-container',
-               '.conversation-container',
-               '[role="log"]',
-               '[role="dialog"]',
-               '.chat-messages',
-               '.conversation-messages'
-           ];
+    // Get visible conversation area (prioritize common chat/conversation containers)
+    const conversationSelectors = [
+        '.conversation',
+        '.chat',
+        '.messages',
+        '.thread',
+        '.discussion',
+        '.comments',
+        '.chat-container',
+        '.message-container',
+        '.conversation-container',
+        '[role="log"]',
+        '[role="dialog"]',
+        '.chat-messages',
+        '.conversation-messages'
+    ];
 
-           let conversationElement = null;
-           for (const selector of conversationSelectors) {
-               const element = document.querySelector(selector);
-               if (element && element.offsetHeight > 0) {
-                   conversationElement = element;
-                   break;
-               }
-           }
+    let conversationElement = null;
+    for (const selector of conversationSelectors) {
+        const element = document.querySelector(selector);
+        if (element && element.offsetHeight > 0) {
+            conversationElement = element;
+            break;
+        }
+    }
 
-           // Fallback to main content area if no conversation container found
-           if (!conversationElement) {
-               conversationElement = document.querySelector('main') || 
-                                   document.querySelector('.main-content') || 
-                                   document.querySelector('#main') || 
-                                   document.body;
-           }
+    // Fallback to main content area if no conversation container found
+    if (!conversationElement) {
+        conversationElement = document.querySelector('main') || 
+                            document.querySelector('.main-content') || 
+                            document.querySelector('#main') || 
+                            document.body;
+    }
 
-           // Scrape conversation content
-           const conversationText = conversationElement ? 
-               conversationElement.innerText || conversationElement.textContent || '' : 
-               document.body.innerText || document.body.textContent || '';
+    // Scrape conversation content
+    const conversationText = conversationElement ? 
+        conversationElement.innerText || conversationElement.textContent || '' : 
+        document.body.innerText || document.body.textContent || '';
 
-           // Get context around the textbox
-           const textboxContext = getTextboxContext(textbox);
+    // Get context around the textbox
+    const textboxContext = getTextboxContext(textbox);
 
-           // Redact sensitive data
-           const redactedConversation = redactSensitiveData(conversationText);
-           const redactedContext = redactSensitiveData(textboxContext);
+    // Redact sensitive data
+    const redactedConversation = redactSensitiveData(conversationText);
+    const redactedContext = redactSensitiveData(textboxContext);
 
-           const context = {
-               pageInfo,
-               conversation: redactedConversation.substring(0, 5000), // Limit to 5000 chars
-               textboxContext: redactedContext,
-               textboxInfo: {
-                   type: textbox.type || 'text',
-                   placeholder: textbox.placeholder || '',
-                   name: textbox.name || '',
-                   id: textbox.id || '',
-                   className: textbox.className || ''
-               }
-           };
+    const context = {
+        pageInfo,
+        conversation: redactedConversation.substring(0, 5000), // Limit to 5000 chars
+        textboxContext: redactedContext,
+        textboxInfo: {
+            type: textbox.type || 'text',
+            placeholder: textbox.placeholder || '',
+            name: textbox.name || '',
+            id: textbox.id || '',
+            className: textbox.className || ''
+        }
+    };
 
-           console.log('Context scraped:', context);
-           return context;
-       }
+    console.log('Context scraped:', context);
+    return context;
+}
 
-       // Function to get context around textbox
-       function getTextboxContext(textbox) {
-           const context = [];
-           
-           // Get parent container
-           let container = textbox.parentElement;
-           for (let i = 0; i < 3 && container; i++) {
-               const text = container.innerText || container.textContent || '';
-               if (text.trim() && !text.includes(textbox.value)) {
-                   context.push(text.trim().substring(0, 500));
-               }
-               container = container.parentElement;
-           }
+// Function to get context around textbox
+function getTextboxContext(textbox) {
+    const context = [];
+    
+    // Get parent container
+    let container = textbox.parentElement;
+    for (let i = 0; i < 3 && container; i++) {
+        const text = container.innerText || container.textContent || '';
+        if (text.trim() && !text.includes(textbox.value)) {
+            context.push(text.trim().substring(0, 500));
+        }
+        container = container.parentElement;
+    }
 
-           // Get sibling elements
-           const siblings = Array.from(textbox.parentElement?.children || []);
-           siblings.forEach(sibling => {
-               if (sibling !== textbox) {
-                   const text = sibling.innerText || sibling.textContent || '';
-                   if (text.trim()) {
-                       context.push(text.trim().substring(0, 200));
-                   }
-               }
-           });
+    // Get sibling elements
+    const siblings = Array.from(textbox.parentElement?.children || []);
+    siblings.forEach(sibling => {
+        if (sibling !== textbox) {
+            const text = sibling.innerText || sibling.textContent || '';
+            if (text.trim()) {
+                context.push(text.trim().substring(0, 200));
+            }
+        }
+    });
 
-           return context.join(' ').substring(0, 1000);
-       }
+    return context.join(' ').substring(0, 1000);
+}
 
-       // Function to add context to sidebar
-       function addContextToSidebar(textbox) {
-           console.log('Add context button clicked for textbox:', textbox);
-           
-           try {
-               // Scrape context
-               const context = scrapeConversationContext(textbox);
-               
-               // Send context to background script
-               chrome.runtime.sendMessage({ 
-                   action: 'addContext', 
-                   context: context 
-               }, (response) => {
-                   if (chrome.runtime.lastError) {
-                       console.error('Error sending context to background:', chrome.runtime.lastError);
-                   } else {
-                       console.log('Context sent to background successfully');
-                       // Open side panel to show the context
-                       openSidePanel();
-                   }
-               });
-               
-           } catch (error) {
-               console.error('Error scraping context:', error);
-           }
-       }
+// Function to add context to sidebar
+function addContextToSidebar(textbox) {
+    console.log('Add context button clicked for textbox:', textbox);
+    
+    try {
+        // Scrape context
+        const context = scrapeConversationContext(textbox);
+        
+        // Send context to background script
+        chrome.runtime.sendMessage({ 
+            action: 'addContext', 
+            context: context 
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.error('Error sending context to background:', chrome.runtime.lastError);
+            } else {
+                console.log('Context sent to background successfully');
+                // Open side panel to show the context
+                openSidePanel();
+            }
+        });
+        
+    } catch (error) {
+        console.error('Error scraping context:', error);
+    }
+}
 
 // Function to insert text into field
 function insertTextToField(textbox) {
@@ -340,14 +340,11 @@ function insertTextDirectly(textbox, textToInsert) {
 function detectTextboxes() {
     // Selectors for different types of text inputs
     const textboxSelectors = [
-        'input[type="text"]',
-        'input[type="email"]',
-        'input[type="password"]',
-        'input[type="search"]',
-        'input[type="url"]',
-        'input[type="tel"]',
-        'textarea',
-        'input:not([type])' // inputs without type attribute (defaults to text)
+        'input[type="text"]:not([readonly]):not([disabled])',
+        'input[type="email"]:not([readonly]):not([disabled])',
+        'input[type="password"]:not([readonly]):not([disabled])',
+        'input[type="search"]:not([readonly]):not([disabled])',
+        'textarea:not([readonly]):not([disabled])'
     ];
 
     // Find all textboxes
@@ -379,44 +376,25 @@ function removeAllButtons() {
 // Observer to watch for dynamically added textboxes
 const observer = new MutationObserver((mutations) => {
     let shouldCheck = false;
-    
-    mutations.forEach((mutation) => {
-        if (mutation.type === 'childList') {
-            // Check if any added nodes contain textboxes
-            mutation.addedNodes.forEach((node) => {
-                if (node.nodeType === Node.ELEMENT_NODE) {
-                    const textboxes = node.querySelectorAll('input, textarea');
-                    if (textboxes.length > 0) {
-                        shouldCheck = true;
-                    }
-                }
-            });
+    for (const mutation of mutations) {
+        if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+            shouldCheck = true;
+            break;
         }
-    });
-
+    }
     if (shouldCheck) {
-        setTimeout(detectTextboxes, 100); // Small delay to ensure DOM is ready
+        detectTextboxes();
     }
 });
 
-// Initialize when page loads
+// Initial detection and start observing
 function init() {
-    console.log('Initializing content script');
-    
-    // Remove any existing buttons first
-    removeAllButtons();
-    
-    // Detect textboxes after a short delay
-    setTimeout(detectTextboxes, 500);
-    
-    // Start observing for new textboxes
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true
-    });
+    detectTextboxes();
+    observer.observe(document.body, { childList: true, subtree: true });
+    console.log('Content script initialized and observing DOM changes');
 }
 
-// Run initialization
+// Initialize when DOM is ready
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {
