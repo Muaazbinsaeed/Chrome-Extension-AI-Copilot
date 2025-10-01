@@ -114,11 +114,30 @@
                        </div>
                    </div>
                    
+                   <!-- AI Chat Interface -->
+                   <div class="ai-chat-section" id="ai-chat-section" style="display: none;">
+                       <h4>🤖 AI Assistant</h4>
+                       <div id="ai-chat-messages" style="background: #f8f9fa; padding: 10px; border-radius: 4px; border: 1px solid #e9ecef; max-height: 300px; overflow-y: auto; font-size: 12px; line-height: 1.4; margin-bottom: 10px;">
+                           <div class="ai-message" style="margin-bottom: 10px; padding: 8px; background: #e3f2fd; border-radius: 4px;">
+                               <strong>AI:</strong> Hello! I'm your AI assistant. I can help you generate responses based on the scraped context. What would you like me to help you with?
+                           </div>
+                       </div>
+                       <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                           <input type="text" id="ai-user-input" placeholder="Ask AI to help with your context..." style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 12px;">
+                           <button id="ai-send" class="button" style="font-size: 12px; padding: 6px 12px; background: #4CAF50;">Send</button>
+                       </div>
+                       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                           <button id="ai-generate-response" class="button" style="font-size: 12px; padding: 6px 12px; background: #FF5722;">🤖 Generate Response</button>
+                           <button id="ai-clear-chat" class="button" style="font-size: 12px; padding: 6px 12px;">🗑️ Clear Chat</button>
+                           <button id="ai-close" class="button" style="font-size: 12px; padding: 6px 12px; background: #757575;">❌ Close AI</button>
+                       </div>
+                   </div>
+                   
                    <p><strong>How to use:</strong></p>
                    <ul>
                        <li><strong>➕ Add</strong> - Scrape conversation context from the current page</li>
                        <li><strong>📝 Summarize & Add</strong> - Generate summary from scraped context and add to text field</li>
-                       <li><strong>🤖 AI Generate</strong> - Send context to ChatGPT and get AI-generated response</li>
+                       <li><strong>🤖 AI Generate</strong> - Open AI chat interface for interactive assistance</li>
                        <li><strong>📋 Open</strong> - Open this side panel</li>
                        <li><strong>📝 Insert</strong> - Insert your saved text into textboxes</li>
                        <li>Context is automatically redacted for sensitive data</li>

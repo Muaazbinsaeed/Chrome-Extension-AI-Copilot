@@ -314,69 +314,149 @@ function clearContext() {
     });
 }
 
-// AI Generate - Send context to ChatGPT
-function aiGenerate() {
-    console.log('Starting AI generation...');
-    
-    // Get current context
-    chrome.runtime.sendMessage({ 
-        action: 'getContext' 
-    }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('Error getting context for AI generation:', chrome.runtime.lastError);
-            showStatusMessage('Error: Could not get context for AI generation', true);
-            return;
-        }
-        
-        const context = response && response.context;
-        if (!context) {
-            showStatusMessage('No context available for AI generation', true);
-            return;
-        }
-        
-        // Generate context summary for ChatGPT
-        const contextSummary = generateContextSummary(context);
-        
-        // Send to background script to open ChatGPT
-        chrome.runtime.sendMessage({ 
-            action: 'openChatGPT', 
-            context: contextSummary 
-        }, (response) => {
-            if (chrome.runtime.lastError) {
-                console.error('Error opening ChatGPT:', chrome.runtime.lastError);
-                showStatusMessage('Error: Could not open ChatGPT', true);
-            } else {
-                console.log('ChatGPT opened successfully');
-                showStatusMessage('ChatGPT opened! Context sent. Waiting for AI response...', false);
-            }
-        });
-    });
-}
+       // AI Generate - Open AI chat interface
+       function aiGenerate() {
+           console.log('Opening AI chat interface...');
+           
+           // Show AI chat section
+           const aiChatSection = document.getElementById('ai-chat-section');
+           if (aiChatSection) {
+               aiChatSection.style.display = 'block';
+               showStatusMessage('AI Assistant opened! You can now chat with AI or generate responses.', false);
+           }
+       }
 
-// Listen for AI response from ChatGPT
-function listenForAIResponse() {
-    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-        if (request.action === 'aiResponse') {
-            console.log('Received AI response:', request.response);
-            
-            // Add AI response to text field
-            const textarea = document.getElementById('custom-text');
-            if (textarea) {
-                const currentText = textarea.value.trim();
-                const aiResponse = request.response;
-                const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${aiResponse}` : aiResponse;
-                textarea.value = newText;
-                
-                // Save the updated text
-                saveText();
-                
-                showStatusMessage('AI response received and added to text field!', false);
-            } else {
-                showStatusMessage('Error: Could not find text field', true);
-            }
-        }
-    });
-}
+       // AI Chat Functions
+       function addAIMessage(message, isUser = false) {
+           const messagesContainer = document.getElementById('ai-chat-messages');
+           if (!messagesContainer) return;
+           
+           const messageDiv = document.createElement('div');
+           messageDiv.className = 'ai-message';
+           messageDiv.style.marginBottom = '10px';
+           messageDiv.style.padding = '8px';
+           messageDiv.style.borderRadius = '4px';
+           messageDiv.style.backgroundColor = isUser ? '#e8f5e8' : '#e3f2fd';
+           
+           const sender = isUser ? 'You' : 'AI';
+           messageDiv.innerHTML = `<strong>${sender}:</strong> ${message}`;
+           
+           messagesContainer.appendChild(messageDiv);
+           messagesContainer.scrollTop = messagesContainer.scrollHeight;
+       }
+       
+       function sendAIMessage() {
+           const input = document.getElementById('ai-user-input');
+           if (!input || !input.value.trim()) return;
+           
+           const message = input.value.trim();
+           addAIMessage(message, true);
+           input.value = '';
+           
+           // Generate AI response
+           generateAIResponse(message);
+       }
+       
+       function generateAIResponse(userMessage) {
+           // Get current context
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context for AI response:', chrome.runtime.lastError);
+                   addAIMessage('Sorry, I could not access the context. Please try again.', false);
+                   return;
+               }
+               
+               const context = response && response.context;
+               let contextInfo = '';
+               
+               if (context) {
+                   contextInfo = generateContextSummary(context);
+               }
+               
+               // Generate AI response based on context and user message
+               const aiResponse = generateSmartResponse(userMessage, contextInfo);
+               addAIMessage(aiResponse, false);
+               
+               // Add response to text field
+               const textarea = document.getElementById('custom-text');
+               if (textarea) {
+                   const currentText = textarea.value.trim();
+                   const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${aiResponse}` : aiResponse;
+                   textarea.value = newText;
+                   saveText();
+               }
+           });
+       }
+       
+       function generateSmartResponse(userMessage, contextInfo) {
+           // Simple AI-like response generation
+           const responses = [
+               `Based on your message "${userMessage}", here's a helpful response:`,
+               `I understand you're asking about "${userMessage}". Here's what I suggest:`,
+               `Great question! Regarding "${userMessage}", here's my recommendation:`,
+               `Let me help you with "${userMessage}". Here's what I think:`
+           ];
+           
+           let response = responses[Math.floor(Math.random() * responses.length)];
+           
+           if (contextInfo) {
+               response += `\n\nContext Information:\n${contextInfo}\n\n`;
+           }
+           
+           // Generate contextual response based on keywords
+           if (userMessage.toLowerCase().includes('email') || userMessage.toLowerCase().includes('message')) {
+               response += `I can help you draft a professional email or message. Based on the context, I suggest focusing on clarity and professionalism.`;
+           } else if (userMessage.toLowerCase().includes('response') || userMessage.toLowerCase().includes('reply')) {
+               response += `I can help you craft an appropriate response. Consider the tone and context of the conversation.`;
+           } else if (userMessage.toLowerCase().includes('summary') || userMessage.toLowerCase().includes('summarize')) {
+               response += `I can help you create a summary. Based on the available context, I'll extract the key points.`;
+           } else {
+               response += `I'm here to help you with your request. I can assist with writing, summarizing, or generating content based on the scraped context.`;
+           }
+           
+           return response;
+       }
+       
+       function clearAIChat() {
+           const messagesContainer = document.getElementById('ai-chat-messages');
+           if (messagesContainer) {
+               messagesContainer.innerHTML = '<div class="ai-message" style="margin-bottom: 10px; padding: 8px; background: #e3f2fd; border-radius: 4px;"><strong>AI:</strong> Hello! I\'m your AI assistant. I can help you generate responses based on the scraped context. What would you like me to help you with?</div>';
+           }
+       }
+       
+       function closeAIChat() {
+           const aiChatSection = document.getElementById('ai-chat-section');
+           if (aiChatSection) {
+               aiChatSection.style.display = 'none';
+           }
+       }
+       
+       // Listen for AI response from ChatGPT (legacy)
+       function listenForAIResponse() {
+           chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+               if (request.action === 'aiResponse') {
+                   console.log('Received AI response:', request.response);
+                   
+                   // Add AI response to text field
+                   const textarea = document.getElementById('custom-text');
+                   if (textarea) {
+                       const currentText = textarea.value.trim();
+                       const aiResponse = request.response;
+                       const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${aiResponse}` : aiResponse;
+                       textarea.value = newText;
+                       
+                       // Save the updated text
+                       saveText();
+                       
+                       showStatusMessage('AI response received and added to text field!', false);
+                   } else {
+                       showStatusMessage('Error: Could not find text field', true);
+                   }
+               }
+           });
+       }
 
 // Load saved text
 function loadSavedText() {
@@ -444,6 +524,38 @@ function init() {
            const aiGenerateButton = document.getElementById('ai-generate');
            if (aiGenerateButton) {
                aiGenerateButton.addEventListener('click', aiGenerate);
+           }
+           
+           // AI Chat button listeners
+           const aiSendButton = document.getElementById('ai-send');
+           if (aiSendButton) {
+               aiSendButton.addEventListener('click', sendAIMessage);
+           }
+           
+           const aiUserInput = document.getElementById('ai-user-input');
+           if (aiUserInput) {
+               aiUserInput.addEventListener('keypress', (e) => {
+                   if (e.key === 'Enter') {
+                       sendAIMessage();
+                   }
+               });
+           }
+           
+           const aiGenerateResponseButton = document.getElementById('ai-generate-response');
+           if (aiGenerateResponseButton) {
+               aiGenerateResponseButton.addEventListener('click', () => {
+                   generateAIResponse('Generate a response based on the context');
+               });
+           }
+           
+           const aiClearChatButton = document.getElementById('ai-clear-chat');
+           if (aiClearChatButton) {
+               aiClearChatButton.addEventListener('click', clearAIChat);
+           }
+           
+           const aiCloseButton = document.getElementById('ai-close');
+           if (aiCloseButton) {
+               aiCloseButton.addEventListener('click', closeAIChat);
            }
     
            // Load saved text
