@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Simple Side Panel",
+  "version": "1.0",
+  "description": "A simple Chrome extension that opens a side panel with sample text",
+  "permissions": [
+    "sidePanel"
+  ],
+  "action": {
+    "default_title": "Open Side Panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

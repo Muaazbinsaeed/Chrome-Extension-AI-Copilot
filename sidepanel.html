@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Side Panel</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+        .sample-text {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #2196F3;
+            margin: 20px 0;
+        }
+        .info {
+            background: #f0f8ff;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #4CAF50;
+            margin: 20px 0;
+        }
+        .button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        .button:hover {
+            background: #1976D2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Simple Side Panel</h1>
+        
+        <div class="info">
+            <strong>✅ Success!</strong> This side panel opened when you clicked the extension button.
+        </div>
+        
+        <div class="sample-text">
+            <h3>Sample Text Content</h3>
+            <p>This is a simple side panel that demonstrates how Chrome extensions can open side panels. The side panel appears on the right side of the browser and stays open while you browse other tabs.</p>
+            
+            <p>Features of this side panel:</p>
+            <ul>
+                <li>Opens when extension button is clicked</li>
+                <li>Stays persistent while browsing</li>
+                <li>Shows sample content</li>
+                <li>Clean and simple design</li>
+            </ul>
+        </div>
+        
+        <div class="info">
+            <strong>How it works:</strong>
+            <ol>
+                <li>Click the extension icon in the toolbar</li>
+                <li>Side panel opens on the right</li>
+                <li>Panel stays open while you browse</li>
+                <li>Click the extension icon again to close</li>
+            </ol>
+        </div>
+        
+        <button class="button" id="test-button">Test Button</button>
+        <button class="button" id="time-button">Update Time</button>
+        
+        <div id="message" style="margin-top: 15px; padding: 10px; background: #f9f9f9; border-radius: 5px; display: none;">
+            <strong>Button clicked!</strong> This demonstrates interactive functionality.
+        </div>
+        
+        <div id="time" style="margin-top: 15px; padding: 10px; background: #f0f0f0; border-radius: 5px;">
+            <strong>Current time:</strong> <span id="current-time">Loading...</span>
+        </div>
+        
+        <div id="debug" style="margin-top: 15px; padding: 10px; background: #fff3cd; border-radius: 5px; border-left: 4px solid #ffc107;">
+            <strong>Debug Info:</strong> <span id="debug-info">Initializing...</span>
+        </div>
+    </div>
+
+    <script src="sidepanel.js"></script>
+</body>
+</html>
