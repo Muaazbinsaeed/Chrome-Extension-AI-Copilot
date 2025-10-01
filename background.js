@@ -529,67 +529,127 @@ async function injectContextToChatGPT(tabId, context) {
                                'textarea[aria-label*="input"]',
                                'textarea[aria-label*="Input"]',
                                'textarea[role="textbox"]',
-                               'textarea'
+                               // Contenteditable fallbacks used by ChatGPT UIs
+                               'div[contenteditable="true"][role="textbox"]',
+                               'div[contenteditable="true"][data-testid*="textbox"]',
+                               'div[contenteditable="true"][aria-label*="message"]',
+                               'div[contenteditable="true"]',
+                               'div[role="textbox"]'
                            ];
                            
-                           let textarea = null;
+                           let inputEl = null;
                            for (const selector of selectors) {
-                               textarea = document.querySelector(selector);
-                               if (textarea) {
-                                   console.log('Found ChatGPT input with selector:', selector);
-                                   console.log('Textarea element:', textarea);
+                               const el = document.querySelector(selector);
+                               if (el) {
+                                   inputEl = el;
+                                   console.log('Found ChatGPT composer with selector:', selector);
                                    break;
                                }
                            }
                            
-                           // Debug: Log all textareas on the page
-                           const allTextareas = document.querySelectorAll('textarea');
-                           console.log('All textareas found on page:', allTextareas.length);
-                           allTextareas.forEach((ta, index) => {
-                               console.log(`Textarea ${index}:`, {
-                                   placeholder: ta.placeholder,
-                                   id: ta.id,
-                                   className: ta.className,
-                                   dataId: ta.getAttribute('data-id'),
-                                   role: ta.getAttribute('role')
+                           // Debug: Log all potential composers
+                           const allCandidates = document.querySelectorAll('textarea, div[contenteditable="true"], div[role="textbox"]');
+                           console.log('Composer candidates found on page:', allCandidates.length);
+                           allCandidates.forEach((el, index) => {
+                               console.log(`Composer ${index}:`, {
+                                   tag: el.tagName,
+                                   placeholder: el.placeholder,
+                                   id: el.id,
+                                   className: el.className,
+                                   dataId: el.getAttribute('data-id'),
+                                   role: el.getAttribute('role'),
+                                   contenteditable: el.getAttribute('contenteditable')
                                });
                            });
                            
-                           if (textarea) {
-                               console.log('Found ChatGPT input, filling with context');
-                               
-                               // Clear any existing text
-                               textarea.value = '';
-                               textarea.focus();
-                               
-                               // Type the prompt character by character to simulate real typing
-                               let index = 0;
-                               const typeText = () => {
-                                   if (index < prompt.length) {
-                                       textarea.value += prompt[index];
-                                       textarea.dispatchEvent(new Event('input', { bubbles: true }));
-                                       textarea.dispatchEvent(new Event('change', { bubbles: true }));
-                                       index++;
-                                       setTimeout(typeText, 50); // Type every 50ms
-                                   } else {
-                                       // Finished typing, trigger events
-                                       textarea.dispatchEvent(new Event('input', { bubbles: true }));
-                                       textarea.dispatchEvent(new Event('change', { bubbles: true }));
-                                       textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-                                       textarea.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
-                                       
-                                       console.log('Finished typing prompt, starting response monitoring');
-                                       
-                                       // Set up response monitoring
-                                       setTimeout(() => {
-                                           monitorChatGPTResponseAndClose();
-                                       }, 2000); // Wait 2 seconds before monitoring
+                           function dispatchInputEvents(target) {
+                               try {
+                                   const inputEvent = new InputEvent('input', { bubbles: true, cancelable: true, data: null, inputType: 'insertText' });
+                                   target.dispatchEvent(inputEvent);
+                                   target.dispatchEvent(new Event('change', { bubbles: true }));
+                               } catch (e) {
+                                   target.dispatchEvent(new Event('input', { bubbles: true }));
+                                   target.dispatchEvent(new Event('change', { bubbles: true }));
+                               }
+                           }
+                           
+                           function setComposerValue(target, text) {
+                               if (!target) return;
+                               const isTextarea = target.tagName === 'TEXTAREA';
+                               if (isTextarea) {
+                                   target.value = '';
+                                   target.focus();
+                                   // Type char-by-char
+                                   let i = 0;
+                                   const typeNext = () => {
+                                       if (i < text.length) {
+                                           target.value += text[i++];
+                                           dispatchInputEvents(target);
+                                           setTimeout(typeNext, 30);
+                                       } else {
+                                           dispatchInputEvents(target);
+                                       }
+                                   };
+                                   typeNext();
+                               } else {
+                                   // contenteditable path
+                                   target.focus();
+                                   // Clear existing
+                                   target.innerHTML = '';
+                                   // Insert as text node wrapped in a <span> to avoid markdown parsing issues
+                                   const span = document.createElement('span');
+                                   span.textContent = text;
+                                   target.appendChild(span);
+                                   // Place caret at end
+                                   const range = document.createRange();
+                                   range.selectNodeContents(target);
+                                   range.collapse(false);
+                                   const sel = window.getSelection();
+                                   sel.removeAllRanges();
+                                   sel.addRange(range);
+                                   dispatchInputEvents(target);
+                               }
+                           }
+                           
+                           function clickSendIfAvailable() {
+                               const sendSelectors = [
+                                   'button[data-testid*="send"]',
+                                   'button[aria-label*="Send"]',
+                                   'button[aria-label*="send"]',
+                                   'button[type="submit"]',
+                                   'form button:not([disabled])',
+                                   '[data-testid*="composer"] button:not([disabled])'
+                               ];
+                               for (const sel of sendSelectors) {
+                                   const btn = document.querySelector(sel);
+                                   if (btn) {
+                                       console.log('Clicking send button:', sel);
+                                       btn.click();
+                                       return true;
                                    }
-                               };
+                               }
+                               return false;
+                           }
+                           
+                           if (inputEl) {
+                               console.log('Filling ChatGPT composer with context...');
+                               setComposerValue(inputEl, prompt);
                                
-                               typeText();
+                               // Try sending: click send or press Enter
+                               setTimeout(() => {
+                                   const clicked = clickSendIfAvailable();
+                                   if (!clicked) {
+                                       console.log('Send button not found, sending Enter key');
+                                       inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true }));
+                                       inputEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true }));
+                                   }
+                                   console.log('Composer submitted, starting response monitoring');
+                                   setTimeout(() => {
+                                       monitorChatGPTResponseAndClose();
+                                   }, 1500);
+                               }, 600); // small delay to ensure composer updates
                            } else {
-                               console.log('ChatGPT input not found, retrying...');
+                               console.log('ChatGPT composer not found, retrying...');
                                setTimeout(waitForInput, 2000);
                            }
                        };
