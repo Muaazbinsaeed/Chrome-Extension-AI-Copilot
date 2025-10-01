@@ -61,6 +61,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true; // Keep message channel open for async response
     }
     
+    if (request.action === 'saveInsertText') {
+        console.log('Saving insert text:', request.text);
+        
+        // Check if storage API is available
+        if (!storageReady || typeof chrome.storage === 'undefined' || !chrome.storage.local) {
+            console.error('Chrome storage API not available or not ready');
+            sendResponse({ success: false, error: 'Storage API not available' });
+            return true;
+        }
+        
+        chrome.storage.local.set({ insertText: request.text }, () => {
+            if (chrome.runtime.lastError) {
+                console.error('Error saving text:', chrome.runtime.lastError);
+                sendResponse({ success: false, error: chrome.runtime.lastError.message });
+            } else {
+                console.log('Text saved successfully:', request.text);
+                sendResponse({ success: true });
+            }
+        });
+        return true; // Keep message channel open for async response
+    }
+    
     if (request.action === 'broadcastTextUpdate') {
         console.log('Broadcasting text update to all tabs:', request.text);
         chrome.tabs.query({}, (tabs) => {

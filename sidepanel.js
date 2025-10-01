@@ -32,23 +32,23 @@ function saveText() {
     const text = textarea.value;
     console.log('Saving text:', text);
     
-    // Check if storage API is available
-    if (typeof chrome.storage === 'undefined' || !chrome.storage.local) {
-        console.error('Chrome storage API not available');
-        showMessage('Error: Storage API not available!');
-        return;
-    }
-    
-    chrome.storage.local.set({ insertText: text }, () => {
+    // Send message to background script to save text
+    chrome.runtime.sendMessage({ 
+        action: 'saveInsertText', 
+        text: text 
+    }, (response) => {
         if (chrome.runtime.lastError) {
-            console.error('Error saving text:', chrome.runtime.lastError);
-            showMessage('Error saving text!');
-        } else {
+            console.error('Error sending message to background:', chrome.runtime.lastError);
+            showMessage('Error: Could not save text!');
+        } else if (response && response.success) {
             console.log('Text saved successfully:', text);
             showMessage('Text saved successfully!');
             
             // Notify all content scripts about the text update
             notifyContentScripts(text);
+        } else {
+            console.error('Error saving text:', response);
+            showMessage('Error saving text!');
         }
     });
 }
@@ -101,24 +101,21 @@ function clearText() {
 function loadSavedText() {
     console.log('Loading saved text...');
     
-    // Check if storage API is available
-    if (typeof chrome.storage === 'undefined' || !chrome.storage.local) {
-        console.error('Chrome storage API not available');
-        return;
-    }
-    
-    chrome.storage.local.get(['insertText'], (result) => {
+    // Send message to background script to get text
+    chrome.runtime.sendMessage({ 
+        action: 'getInsertText' 
+    }, (response) => {
         if (chrome.runtime.lastError) {
-            console.error('Error loading text:', chrome.runtime.lastError);
+            console.error('Error getting text from background:', chrome.runtime.lastError);
             return;
         }
         
-        console.log('Loaded text from storage:', result);
+        console.log('Loaded text from background:', response);
         const textarea = document.getElementById('custom-text');
         if (textarea) {
-            if (result.insertText) {
-                textarea.value = result.insertText;
-                console.log('Text loaded into textarea:', result.insertText);
+            if (response && response.text) {
+                textarea.value = response.text;
+                console.log('Text loaded into textarea:', response.text);
             } else {
                 console.log('No saved text found, using default');
             }
