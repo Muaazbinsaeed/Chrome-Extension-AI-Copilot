@@ -1,25 +1,6 @@
 // Simple Side Panel JavaScript
 console.log('Side panel loaded');
 
-// Helper function to safely send messages to background script
-function safeSendMessage(message, callback) {
-    try {
-        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage(message, callback);
-        } else {
-            console.warn('Chrome runtime not available - extension may have been reloaded');
-            if (callback) {
-                callback({ error: 'Chrome runtime not available' });
-            }
-        }
-    } catch (error) {
-        console.error('Error sending message to background script:', error);
-        if (callback) {
-            callback({ error: error.message });
-        }
-    }
-}
-
 // Show message when button is clicked
 function showMessage() {
     const messageDiv = document.getElementById('message');
@@ -52,14 +33,11 @@ function saveText() {
     console.log('Saving text:', text);
     
     // Send message to background script to save text
-    safeSendMessage({ 
+    chrome.runtime.sendMessage({ 
         action: 'saveInsertText', 
         text: text 
     }, (response) => {
-        if (response && response.error) {
-            console.error('Error sending message to background:', response.error);
-            showMessage('Error: Could not communicate with background script!');
-        } else if (chrome.runtime.lastError) {
+        if (chrome.runtime.lastError) {
             console.error('Error sending message to background:', chrome.runtime.lastError);
             showMessage('Error: Could not communicate with background script!');
         } else if (response && response.success) {
@@ -99,14 +77,11 @@ function notifyContentScripts(text) {
     showStatusMessage('Broadcasting text to all tabs...', false);
     
     // Send message to background script to broadcast to all tabs
-    safeSendMessage({ 
+    chrome.runtime.sendMessage({ 
         action: 'broadcastTextUpdate', 
         text: text 
     }, (response) => {
-        if (response && response.error) {
-            console.error('Error sending message to background:', response.error);
-            showStatusMessage('Error: Could not broadcast text update', true);
-        } else if (chrome.runtime.lastError) {
+        if (chrome.runtime.lastError) {
             console.error('Error sending message to background:', chrome.runtime.lastError);
             showStatusMessage('Error: Could not broadcast text update', true);
         } else {
@@ -339,199 +314,6 @@ function clearContext() {
     });
 }
 
-       // AI Generate - Open ChatGPT in new window with automation
-       function aiGenerate() {
-           console.log('Starting ChatGPT window automation...');
-           
-           // Get current context
-           chrome.runtime.sendMessage({ 
-               action: 'getContext' 
-           }, (response) => {
-               if (chrome.runtime.lastError) {
-                   console.error('Error getting context for AI generation:', chrome.runtime.lastError);
-                   showStatusMessage('Error: Could not get context for AI generation', true);
-                   return;
-               }
-               
-               const context = response && response.context;
-               if (!context) {
-                   showStatusMessage('No context available for AI generation', true);
-                   return;
-               }
-               
-               // Generate context summary for ChatGPT
-               const contextSummary = generateContextSummary(context);
-               
-               // Send to background script to open ChatGPT window
-               chrome.runtime.sendMessage({ 
-                   action: 'openChatGPTWindow', 
-                   context: contextSummary 
-               }, (response) => {
-                   if (chrome.runtime.lastError) {
-                       console.error('Error opening ChatGPT window:', chrome.runtime.lastError);
-                       showStatusMessage('Error: Could not open ChatGPT window', true);
-                   } else {
-                       console.log('ChatGPT window opened successfully');
-                       showStatusMessage('ChatGPT window opened! Context sent. Waiting for AI response...', false);
-                       
-                       // Show progress indicator
-                       const statusDiv = document.getElementById('status-message');
-                       if (statusDiv) {
-                           statusDiv.innerHTML = '🔄 ChatGPT window opened! Sending context and waiting for response...';
-                           statusDiv.style.display = 'block';
-                       }
-                   }
-               });
-           });
-       }
-
-       // AI Chat Functions
-       function addAIMessage(message, isUser = false) {
-           const messagesContainer = document.getElementById('ai-chat-messages');
-           if (!messagesContainer) return;
-           
-           const messageDiv = document.createElement('div');
-           messageDiv.className = 'ai-message';
-           messageDiv.style.marginBottom = '10px';
-           messageDiv.style.padding = '8px';
-           messageDiv.style.borderRadius = '4px';
-           messageDiv.style.backgroundColor = isUser ? '#e8f5e8' : '#e3f2fd';
-           
-           const sender = isUser ? 'You' : 'AI';
-           messageDiv.innerHTML = `<strong>${sender}:</strong> ${message}`;
-           
-           messagesContainer.appendChild(messageDiv);
-           messagesContainer.scrollTop = messagesContainer.scrollHeight;
-       }
-       
-       function sendAIMessage() {
-           const input = document.getElementById('ai-user-input');
-           if (!input || !input.value.trim()) return;
-           
-           const message = input.value.trim();
-           addAIMessage(message, true);
-           input.value = '';
-           
-           // Generate AI response
-           generateAIResponse(message);
-       }
-       
-       function generateAIResponse(userMessage) {
-           // Get current context
-           chrome.runtime.sendMessage({ 
-               action: 'getContext' 
-           }, (response) => {
-               if (chrome.runtime.lastError) {
-                   console.error('Error getting context for AI response:', chrome.runtime.lastError);
-                   addAIMessage('Sorry, I could not access the context. Please try again.', false);
-                   return;
-               }
-               
-               const context = response && response.context;
-               let contextInfo = '';
-               
-               if (context) {
-                   contextInfo = generateContextSummary(context);
-               }
-               
-               // Generate AI response based on context and user message
-               const aiResponse = generateSmartResponse(userMessage, contextInfo);
-               addAIMessage(aiResponse, false);
-               
-               // Add response to text field
-               const textarea = document.getElementById('custom-text');
-               if (textarea) {
-                   const currentText = textarea.value.trim();
-                   const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${aiResponse}` : aiResponse;
-                   textarea.value = newText;
-                   saveText();
-               }
-           });
-       }
-       
-       function generateSmartResponse(userMessage, contextInfo) {
-           // Simple AI-like response generation
-           const responses = [
-               `Based on your message "${userMessage}", here's a helpful response:`,
-               `I understand you're asking about "${userMessage}". Here's what I suggest:`,
-               `Great question! Regarding "${userMessage}", here's my recommendation:`,
-               `Let me help you with "${userMessage}". Here's what I think:`
-           ];
-           
-           let response = responses[Math.floor(Math.random() * responses.length)];
-           
-           if (contextInfo) {
-               response += `\n\nContext Information:\n${contextInfo}\n\n`;
-           }
-           
-           // Generate contextual response based on keywords
-           if (userMessage.toLowerCase().includes('email') || userMessage.toLowerCase().includes('message')) {
-               response += `I can help you draft a professional email or message. Based on the context, I suggest focusing on clarity and professionalism.`;
-           } else if (userMessage.toLowerCase().includes('response') || userMessage.toLowerCase().includes('reply')) {
-               response += `I can help you craft an appropriate response. Consider the tone and context of the conversation.`;
-           } else if (userMessage.toLowerCase().includes('summary') || userMessage.toLowerCase().includes('summarize')) {
-               response += `I can help you create a summary. Based on the available context, I'll extract the key points.`;
-           } else {
-               response += `I'm here to help you with your request. I can assist with writing, summarizing, or generating content based on the scraped context.`;
-           }
-           
-           return response;
-       }
-       
-       function clearAIChat() {
-           const messagesContainer = document.getElementById('ai-chat-messages');
-           if (messagesContainer) {
-               messagesContainer.innerHTML = '<div class="ai-message" style="margin-bottom: 10px; padding: 8px; background: #e3f2fd; border-radius: 4px;"><strong>AI:</strong> Hello! I\'m your AI assistant. I can help you generate responses based on the scraped context. What would you like me to help you with?</div>';
-           }
-       }
-       
-       function closeAIChat() {
-           const aiChatSection = document.getElementById('ai-chat-section');
-           if (aiChatSection) {
-               aiChatSection.style.display = 'none';
-           }
-       }
-       
-       // Listen for AI response from ChatGPT
-       function listenForAIResponse() {
-           chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-               if (request.action === 'aiResponse') {
-                   console.log('Received AI response:', request.response);
-                   
-                   // Update status message
-                   const statusDiv = document.getElementById('status-message');
-                   if (statusDiv) {
-                       statusDiv.innerHTML = '✅ AI response received! Adding to text field...';
-                       statusDiv.style.display = 'block';
-                   }
-                   
-                   // Add AI response to text field
-                   const textarea = document.getElementById('custom-text');
-                   if (textarea) {
-                       const currentText = textarea.value.trim();
-                       const aiResponse = request.response;
-                       const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${aiResponse}` : aiResponse;
-                       textarea.value = newText;
-                       
-                       // Save the updated text
-                       saveText();
-                       
-                       // Update status message
-                       if (statusDiv) {
-                           statusDiv.innerHTML = '✅ AI response received and added to text field!';
-                           statusDiv.style.backgroundColor = '#e8f5e8';
-                           statusDiv.style.color = '#2e7d32';
-                           statusDiv.style.border = '1px solid #c8e6c9';
-                       }
-                       
-                       showStatusMessage('AI response received and added to text field!', false);
-                   } else {
-                       showStatusMessage('Error: Could not find text field', true);
-                   }
-               }
-           });
-       }
-
 // Load saved text
 function loadSavedText() {
     console.log('Loading saved text...');
@@ -584,68 +366,48 @@ function init() {
         clearButton.addEventListener('click', clearText);
     }
     
-           // Set up context button listeners
-           const clearContextButton = document.getElementById('clear-context');
-           if (clearContextButton) {
-               clearContextButton.addEventListener('click', clearContext);
-           }
-           
-           const summarizeContextButton = document.getElementById('summarize-context');
-           if (summarizeContextButton) {
-               summarizeContextButton.addEventListener('click', summarizeContext);
-           }
-           
-           const aiGenerateButton = document.getElementById('ai-generate');
-           if (aiGenerateButton) {
-               aiGenerateButton.addEventListener('click', aiGenerate);
-           }
-           
-           // AI Chat button listeners
-           const aiSendButton = document.getElementById('ai-send');
-           if (aiSendButton) {
-               aiSendButton.addEventListener('click', sendAIMessage);
-           }
-           
-           const aiUserInput = document.getElementById('ai-user-input');
-           if (aiUserInput) {
-               aiUserInput.addEventListener('keypress', (e) => {
-                   if (e.key === 'Enter') {
-                       sendAIMessage();
-                   }
-               });
-           }
-           
-           const aiGenerateResponseButton = document.getElementById('ai-generate-response');
-           if (aiGenerateResponseButton) {
-               aiGenerateResponseButton.addEventListener('click', () => {
-                   generateAIResponse('Generate a response based on the context');
-               });
-           }
-           
-           const aiClearChatButton = document.getElementById('ai-clear-chat');
-           if (aiClearChatButton) {
-               aiClearChatButton.addEventListener('click', clearAIChat);
-           }
-           
-           const aiCloseButton = document.getElementById('ai-close');
-           if (aiCloseButton) {
-               aiCloseButton.addEventListener('click', closeAIChat);
-           }
+    // Set up context button listeners
+    const clearContextButton = document.getElementById('clear-context');
+    if (clearContextButton) {
+        clearContextButton.addEventListener('click', clearContext);
+    }
     
-           // Load saved text
-           loadSavedText();
-           
-           // Load context
-           loadContext();
-           
-           // Start AI response listener
-           listenForAIResponse();
-           
-           // Start time updates
-           updateTime();
-           setInterval(updateTime, 1000);
-           
-           console.log('Side panel initialized');
+    const summarizeContextButton = document.getElementById('summarize-context');
+    if (summarizeContextButton) {
+        summarizeContextButton.addEventListener('click', summarizeContext);
+    }
+    
+    // AI Generate flow
+    const aiGenerateButton = document.getElementById('ai-generate');
+    if (aiGenerateButton) {
+        aiGenerateButton.addEventListener('click', () => {
+            chrome.runtime.sendMessage({ action: 'aiGenerateFromContext' }, (response) => {
+                if (chrome.runtime.lastError) {
+                    console.error('AI generate error:', chrome.runtime.lastError);
+                    showStatusMessage('Error: Could not start AI flow', true);
+                    return;
+                }
+                if (response && response.success) {
+                    showStatusMessage('AI flow started in popup...', false);
+                } else {
+                    const errorMsg = (response && response.error) ? response.error : 'Unknown error';
+                    showStatusMessage(`AI flow failed: ${errorMsg}`, true);
+                }
+            });
+        });
+    }
+    
+    // Load saved text
+    loadSavedText();
+    
+    // Load context
+    loadContext();
+    
+    // Start time updates
+    updateTime();
+    setInterval(updateTime, 1000);
+    
+    console.log('Side panel initialized');
 }
 
 // Initialize when DOM is ready

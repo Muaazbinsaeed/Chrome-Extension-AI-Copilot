@@ -171,23 +171,179 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                }
                return true; // Keep message channel open for async response
            }
-           
-           if (request.action === 'openChatGPT') {
-               console.log('Opening ChatGPT with context');
-               openChatGPT(request.context);
-               sendResponse({ success: true });
-           }
-           
-           if (request.action === 'openChatGPTWindow') {
-               console.log('Opening ChatGPT window with context');
-               openChatGPTWindow(request.context);
-               sendResponse({ success: true });
-           }
-           
-           if (request.action === 'aiResponse') {
-               console.log('Received AI response:', request.response);
-               handleAIResponse(request.response);
-               sendResponse({ success: true });
+
+           if (request.action === 'aiGenerateFromContext') {
+               (async () => {
+                   try {
+                       // Ensure context exists
+                       const context = memoryStorage.scrapedContext;
+                       if (!context) {
+                           sendResponse({ success: false, error: 'No context available' });
+                           return;
+                       }
+
+                       // Abort if user not logged in preference: abort and prompt
+                       // We cannot detect login state reliably without opening; proceed to open and let automation handle login check.
+
+                       // Open ChatGPT in popup window
+                       const popup = await chrome.windows.create({
+                           url: 'https://chat.openai.com/',
+                           type: 'popup',
+                           width: 500,
+                           height: 700
+                       });
+
+                       const popupWindowId = popup.id;
+                       // Find the tab in the new popup window
+                       const [popupTab] = await new Promise(resolve => {
+                           chrome.tabs.query({ windowId: popupWindowId }, tabs => resolve(tabs));
+                       });
+
+                       // Inject automation script after page loads
+                       const systemPrompt = 'Summarize the following context and draft a reply. Give 1 reply.';
+                       const contextPayload = { systemPrompt, context };
+
+                       // Helper to execute function in page
+                       const injectAutomation = async () => {
+                           try {
+                               await chrome.scripting.executeScript({
+                                   target: { tabId: popupTab.id },
+                                   world: 'MAIN',
+                                   func: (payload) => {
+                                       // Automation inside ChatGPT page
+                                       (async () => {
+                                           const waitFor = (sel, timeout = 20000) => new Promise((resolve, reject) => {
+                                               const t0 = Date.now();
+                                               const timer = setInterval(() => {
+                                                   const el = document.querySelector(sel);
+                                                   if (el) { clearInterval(timer); resolve(el); }
+                                                   if (Date.now() - t0 > timeout) { clearInterval(timer); reject(new Error('Timeout waiting for ' + sel)); }
+                                               }, 200);
+                                           });
+
+                                           // Detect login requirement (basic): if input not present, bail
+                                           const inputSelector = 'textarea, div[contenteditable="true"]';
+                                           let inputEl;
+                                           try {
+                                               inputEl = await waitFor(inputSelector, 15000);
+                                           } catch (e) {
+                                               window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
+                                               return;
+                                           }
+
+                                           const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
+
+                                           const setValue = (el, text) => {
+                                               if ('value' in el) {
+                                                   el.value = text;
+                                                   el.dispatchEvent(new Event('input', { bubbles: true }));
+                                                   el.dispatchEvent(new Event('change', { bubbles: true }));
+                                               } else if (el.isContentEditable) {
+                                                   el.focus();
+                                                   document.execCommand('selectAll', false, null);
+                                                   document.execCommand('insertText', false, text);
+                                               }
+                                           };
+
+                                           setValue(inputEl, compose);
+                                           // Press Enter to send (simulate)
+                                           const ke = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true });
+                                           inputEl.dispatchEvent(ke);
+
+                                           // Observe response container
+                                           const convoRootSel = '[data-testid="conversation-turn"], main, .flex.flex-col';
+                                           const root = document.querySelector(convoRootSel) || document.body;
+                                           let lastText = '';
+                                           const donePromise = new Promise(resolve => {
+                                               const obs = new MutationObserver(() => {
+                                                   const candidates = Array.from(document.querySelectorAll('div.markdown, .prose, article'));
+                                                   const last = candidates[candidates.length - 1];
+                                                   if (last) {
+                                                       const text = last.innerText || last.textContent || '';
+                                                       if (text && text !== lastText) {
+                                                           lastText = text;
+                                                           // Heuristic: stabilized if no changes for 1200ms and no "Stop generating"
+                                                           clearTimeout(window.__ext_ai_timer);
+                                                           window.__ext_ai_timer = setTimeout(() => {
+                                                               const stopBtn = document.querySelector('button:has(svg[aria-label="Stop generating"])');
+                                                               if (!stopBtn) {
+                                                                   resolve(text);
+                                                               }
+                                                           }, 1200);
+                                                       }
+                                                   }
+                                               });
+                                               obs.observe(root, { childList: true, subtree: true, characterData: true });
+                                           });
+
+                                           const result = await donePromise;
+                                           window.postMessage({ type: 'EXT_AI_RESULT', text: result }, '*');
+                                       })();
+                                   },
+                                   args: [contextPayload]
+                               });
+                           } catch (e) {
+                               console.error('Injection failed', e);
+                           }
+                       };
+
+                       // Relay page messages back to background
+                       const onWebMessage = (msg, sender) => {
+                           if (sender.tab && sender.tab.id === popupTab.id && msg && (msg.type === 'EXT_AI_RESULT' || msg.type === 'EXT_AI_ERROR')) {
+                               chrome.runtime.onMessageExternal.removeListener(onWebMessage);
+                           }
+                       };
+
+                       // Use chrome.runtime.onMessage from executed script via window.postMessage bridge
+                       chrome.scripting.executeScript({
+                           target: { tabId: popupTab.id },
+                           world: 'MAIN',
+                           func: () => {
+                               window.addEventListener('message', (e) => {
+                                   if (e?.data?.type === 'EXT_AI_RESULT' || e?.data?.type === 'EXT_AI_ERROR') {
+                                       chrome.runtime.sendMessage(e.data);
+                                   }
+                               }, false);
+                           }
+                       });
+
+                       // Listen for result messages
+                       const handleBgMsg = async (msg, snd, resp) => {
+                           if (msg?.type === 'EXT_AI_ERROR') {
+                               sendResponse({ success: false, error: msg.error || 'AI error' });
+                               // keep popup open for user to login
+                               chrome.runtime.onMessage.removeListener(handleBgMsg);
+                           }
+                           if (msg?.type === 'EXT_AI_RESULT') {
+                               // Send to side panel text field
+                               const text = msg.text;
+                               // Wait 5s for manual review before closing
+                               setTimeout(async () => {
+                                   try { if (popupWindowId) await chrome.windows.remove(popupWindowId); } catch (e) {}
+                               }, 5000);
+
+                               // Update insert text in storage/memory and broadcast
+                               memoryStorage.insertText = text;
+                               if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+                                   chrome.storage.local.set({ insertText: text });
+                               }
+                               chrome.runtime.sendMessage({ action: 'broadcastTextUpdate', text });
+
+                               sendResponse({ success: true });
+                               chrome.runtime.onMessage.removeListener(handleBgMsg);
+                           }
+                       };
+                       chrome.runtime.onMessage.addListener(handleBgMsg);
+
+                       // Finally inject automation
+                       await injectAutomation();
+
+                   } catch (err) {
+                       console.error('AI flow error', err);
+                       sendResponse({ success: false, error: err.message });
+                   }
+               })();
+               return true;
            }
 });
 
@@ -222,637 +378,5 @@ chrome.runtime.onStartup.addListener(async () => {
         }
     }
 });
-
-       // ChatGPT Integration Functions
-       let chatGPTTabId = null;
-       let chatGPTWindowId = null;
-
-// Open ChatGPT and send context
-async function openChatGPT(context) {
-    try {
-        console.log('Opening ChatGPT with context:', context);
-        
-        // Create ChatGPT URL with context as a prompt
-        const chatGPTUrl = 'https://chat.openai.com/';
-        
-        // Open ChatGPT in new tab
-        const tab = await chrome.tabs.create({ 
-            url: chatGPTUrl,
-            active: true 
-        });
-        
-        chatGPTTabId = tab.id;
-        console.log('ChatGPT tab opened with ID:', chatGPTTabId);
-        
-        // Wait for tab to load, then inject context
-        setTimeout(() => {
-            injectContextToChatGPT(tab.id, context);
-        }, 3000); // Wait 3 seconds for ChatGPT to load
-        
-    } catch (error) {
-        console.error('Error opening ChatGPT:', error);
-    }
-}
-
-// Inject context into ChatGPT input
-async function injectContextToChatGPT(tabId, context) {
-    try {
-        console.log('Injecting context into ChatGPT tab:', tabId);
-        
-        // Create a prompt for ChatGPT
-        const prompt = `Please help me write a response based on this context:\n\n${context}\n\nPlease provide a helpful, relevant response that I can use.`;
-        
-        // Inject script to fill ChatGPT input
-        await chrome.scripting.executeScript({
-            target: { tabId: tabId },
-            func: (prompt) => {
-                // Wait for ChatGPT to load
-                const waitForInput = () => {
-                    const textarea = document.querySelector('textarea[data-id="root"]') || 
-                                   document.querySelector('textarea[placeholder*="Message"]') ||
-                                   document.querySelector('textarea');
-                    
-                    if (textarea) {
-                        console.log('Found ChatGPT input, filling with context');
-                        textarea.value = prompt;
-                        textarea.dispatchEvent(new Event('input', { bubbles: true }));
-                        textarea.dispatchEvent(new Event('change', { bubbles: true }));
-                        
-                        // Focus the textarea
-                        textarea.focus();
-                        
-                        // Set up response monitoring
-                        monitorChatGPTResponse();
-                    } else {
-                        console.log('ChatGPT input not found, retrying...');
-                        setTimeout(waitForInput, 1000);
-                    }
-                };
-                
-                // Start monitoring for responses
-                function monitorChatGPTResponse() {
-                    const observer = new MutationObserver((mutations) => {
-                        mutations.forEach((mutation) => {
-                            if (mutation.type === 'childList') {
-                                // Look for new response messages
-                                const messages = document.querySelectorAll('[data-message-author-role="assistant"]');
-                                if (messages.length > 0) {
-                                    const latestMessage = messages[messages.length - 1];
-                                    const responseText = latestMessage.textContent || latestMessage.innerText;
-                                    
-                                    if (responseText && responseText.trim().length > 0) {
-                                        console.log('ChatGPT response detected:', responseText);
-                                        
-                                        // Send response back to extension
-                                        chrome.runtime.sendMessage({
-                                            action: 'aiResponse',
-                                            response: responseText.trim()
-                                        });
-                                        
-                                        // Stop monitoring
-                                        observer.disconnect();
-                                    }
-                                }
-                            }
-                        });
-                    });
-                    
-                    // Start observing
-                    observer.observe(document.body, {
-                        childList: true,
-                        subtree: true
-                    });
-                    
-                    // Stop monitoring after 5 minutes
-                    setTimeout(() => {
-                        observer.disconnect();
-                    }, 300000);
-                }
-                
-                waitForInput();
-            },
-            args: [prompt]
-        });
-        
-    } catch (error) {
-        console.error('Error injecting context into ChatGPT:', error);
-    }
-}
-
-       // Open ChatGPT in new window with automation
-       async function openChatGPTWindow(context) {
-           try {
-               console.log('Opening ChatGPT window with context:', context);
-               
-               // Create ChatGPT URL
-               const chatGPTUrl = 'https://chat.openai.com/';
-               
-               // Open ChatGPT in new window
-               const createdWindow = await chrome.windows.create({ 
-                   url: chatGPTUrl,
-                   type: 'popup',
-                   width: 1200,
-                   height: 800,
-                   left: 100,
-                   top: 100
-               });
-               
-               chatGPTWindowId = createdWindow.id;
-               console.log('ChatGPT window opened with ID:', chatGPTWindowId);
-               
-               // Get the tab ID from the window
-               const tabs = await chrome.tabs.query({ windowId: chatGPTWindowId });
-               if (tabs.length > 0) {
-                   chatGPTTabId = tabs[0].id;
-                   console.log('ChatGPT tab ID:', chatGPTTabId);
-                   
-                   // Wait for window to load, then inject context
-                   setTimeout(() => {
-                       injectContextToChatGPTWindow(chatGPTTabId, context);
-                   }, 8000); // Wait 8 seconds for ChatGPT to load
-               }
-               
-           } catch (error) {
-               console.error('Error opening ChatGPT window:', error);
-           }
-       }
-       
-       // Inject context into ChatGPT window and monitor response
-       async function injectContextToChatGPTWindow(tabId, context) {
-           try {
-               console.log('Injecting context into ChatGPT window:', tabId);
-               
-               // Verify the tab is accessible
-               const tab = await chrome.tabs.get(tabId);
-               console.log('ChatGPT tab URL:', tab.url);
-               
-               if (!tab.url.includes('chatgpt.com') && !tab.url.includes('openai.com')) {
-                   console.error('Tab is not a ChatGPT page:', tab.url);
-                   return;
-               }
-               
-               // Check if we have permission to access this tab
-               try {
-                   await chrome.scripting.getRegisteredContentScripts();
-                   console.log('Scripting API is available');
-               } catch (permError) {
-                   console.error('No permission to access ChatGPT tab:', permError);
-                   throw new Error('Extension needs to be reloaded to access ChatGPT. Please reload the extension in chrome://extensions/');
-               }
-               
-               // Create a prompt for ChatGPT
-               const prompt = `Please help me write a response based on this context:\n\n${context}\n\nPlease provide a helpful, relevant response that I can use.`;
-               
-               // Inject script to fill ChatGPT input and monitor response
-               try {
-                   console.log('Attempting to inject script into ChatGPT tab...');
-                   await chrome.scripting.executeScript({
-                       target: { tabId: tabId },
-                       world: 'MAIN',
-                       func: (prompt) => {
-                       console.log('Starting ChatGPT automation with prompt:', prompt);
-                       
-                       // Wait for ChatGPT page to fully load
-                       const waitForPageLoad = () => {
-                           return new Promise((resolve) => {
-                               if (document.readyState === 'complete') {
-                                   console.log('Page already loaded');
-                                   resolve();
-                               } else {
-                                   console.log('Waiting for page to load...');
-                                   window.addEventListener('load', () => {
-                                       console.log('Page load event fired');
-                                       resolve();
-                                   });
-                                   
-                                   // Fallback timeout
-                                   setTimeout(() => {
-                                       console.log('Page load timeout, proceeding anyway');
-                                       resolve();
-                                   }, 10000); // 10 second timeout
-                               }
-                           });
-                       };
-                       
-                       // Wait for ChatGPT-specific elements to appear
-                       const waitForChatGPTElements = () => {
-                           return new Promise((resolve) => {
-                               console.log('Waiting for ChatGPT elements to appear...');
-                               
-                               // Check if any ChatGPT elements are already present
-                               const chatGPTSelectors = [
-                                   'textarea[data-id="root"]',
-                                   'textarea[placeholder*="Message"]',
-                                   '[data-testid*="textbox"]',
-                                   '[class*="composer"]',
-                                   '[class*="input"]',
-                                   'div[contenteditable="true"][role="textbox"]',
-                                   'div[contenteditable="true"][data-testid*="textbox"]',
-                                   'div[contenteditable="true"][aria-label*="message"]',
-                                   'div[contenteditable="true"][data-placeholder*="Message"]',
-                                   'footer [role="textbox"]',
-                                   'main [role="textbox"]'
-                               ];
-                               
-                               for (const selector of chatGPTSelectors) {
-                                   if (document.querySelector(selector)) {
-                                       console.log('ChatGPT element found immediately:', selector);
-                                       resolve();
-                                       return;
-                                   }
-                               }
-                               
-                               // Use MutationObserver to watch for new elements
-                               const observer = new MutationObserver((mutations) => {
-                                   for (const mutation of mutations) {
-                                       if (mutation.type === 'childList') {
-                                           for (const selector of chatGPTSelectors) {
-                                               if (document.querySelector(selector)) {
-                                                   console.log('ChatGPT element appeared:', selector);
-                                                   observer.disconnect();
-                                                   resolve();
-                                                   return;
-                                               }
-                                           }
-                                       }
-                                   }
-                               });
-                               
-                               observer.observe(document.body, {
-                                   childList: true,
-                                   subtree: true
-                               });
-                               
-                               // Fallback timeout
-                               setTimeout(() => {
-                                   console.log('ChatGPT elements timeout, proceeding anyway');
-                                   observer.disconnect();
-                                   resolve();
-                               }, 15000); // 15 second timeout
-                           });
-                       };
-                       
-                       // Wait for ChatGPT to load
-                       let attempts = 0;
-                       const maxAttempts = 30; // 30 attempts = 60 seconds
-                       
-                       const waitForInput = async () => {
-                           attempts++;
-                           console.log(`Looking for ChatGPT input... (attempt ${attempts}/${maxAttempts})`);
-                           console.log('Current page URL:', window.location.href);
-                           console.log('Document ready state:', document.readyState);
-                           
-                           if (attempts > maxAttempts) {
-                               console.error('Max attempts reached, ChatGPT input not found');
-                               return;
-                           }
-                           
-                           // Wait for page to be fully loaded on first attempt
-                           if (attempts === 1) {
-                               await waitForPageLoad();
-                               console.log('Page load completed, now looking for input...');
-                               
-                               // Wait for ChatGPT-specific elements to appear
-                               await waitForChatGPTElements();
-                               console.log('ChatGPT elements wait completed');
-                           }
-                           
-                           // Try multiple selectors for ChatGPT input
-                           const selectors = [
-                               'textarea[data-id="root"]',
-                               'textarea[placeholder*="Message"]',
-                               'textarea[placeholder*="message"]',
-                               'textarea[placeholder*="Send"]',
-                               'textarea[placeholder*="send"]',
-                               'textarea[placeholder*="Type"]',
-                               'textarea[placeholder*="type"]',
-                               'textarea[placeholder*="Ask"]',
-                               'textarea[placeholder*="ask"]',
-                               'textarea[placeholder*="Chat"]',
-                               'textarea[placeholder*="chat"]',
-                               'textarea[data-testid*="textbox"]',
-                               'textarea[aria-label*="message"]',
-                               'textarea[aria-label*="Message"]',
-                               'textarea[aria-label*="input"]',
-                               'textarea[aria-label*="Input"]',
-                               'textarea[role="textbox"]',
-                               // Contenteditable fallbacks
-                               'div[contenteditable="true"][role="textbox"]',
-                               'div[contenteditable="true"][data-testid*="textbox"]',
-                               'div[contenteditable="true"][aria-label*="message"]',
-                               'div[contenteditable="true"][data-placeholder*="Message"]',
-                               'footer [role="textbox"]',
-                               'main [role="textbox"]',
-                               'div[contenteditable="true"]',
-                               'div[role="textbox"]'
-                           ];
-                           
-                           let inputEl = null;
-                           for (const selector of selectors) {
-                               const el = document.querySelector(selector);
-                               if (el) {
-                                   inputEl = el;
-                                   console.log('Found ChatGPT composer with selector:', selector);
-                                   break;
-                               }
-                           }
-                           
-                           // Debug: Log all potential composers
-                           const allCandidates = document.querySelectorAll('textarea, div[contenteditable="true"], div[role="textbox"]');
-                           console.log('Composer candidates found on page:', allCandidates.length);
-                           allCandidates.forEach((el, index) => {
-                               console.log(`Composer ${index}:`, {
-                                   tag: el.tagName,
-                                   placeholder: el.placeholder,
-                                   id: el.id,
-                                   className: el.className,
-                                   dataId: el.getAttribute('data-id'),
-                                   role: el.getAttribute('role'),
-                                   contenteditable: el.getAttribute('contenteditable')
-                               });
-                           });
-                           
-                           function dispatchInputEvents(target) {
-                               try {
-                                   const inputEvent = new InputEvent('input', { bubbles: true, cancelable: true, data: null, inputType: 'insertText' });
-                                   target.dispatchEvent(inputEvent);
-                                   target.dispatchEvent(new Event('change', { bubbles: true }));
-                               } catch (e) {
-                                   target.dispatchEvent(new Event('input', { bubbles: true }));
-                                   target.dispatchEvent(new Event('change', { bubbles: true }));
-                               }
-                           }
-                           
-                           function focusAndClick(target) {
-                               try {
-                                   target.scrollIntoView({ block: 'center', behavior: 'instant' });
-                               } catch {}
-                               const rect = target.getBoundingClientRect();
-                               const x = Math.max(5, rect.left + 10);
-                               const y = Math.max(5, rect.top + 10);
-                               target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));
-                               target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y }));
-                               target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y }));
-                               target.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
-                               target.focus();
-                           }
-                           
-                           function setComposerValue(target, text) {
-                               if (!target) return;
-                               focusAndClick(target);
-                               const isTextarea = target.tagName === 'TEXTAREA';
-                               if (isTextarea) {
-                                   target.value = '';
-                                   // Type char-by-char
-                                   let i = 0;
-                                   const typeNext = () => {
-                                       if (i < text.length) {
-                                           target.value += text[i++];
-                                           dispatchInputEvents(target);
-                                           setTimeout(typeNext, 25);
-                                       } else {
-                                           dispatchInputEvents(target);
-                                       }
-                                   };
-                                   typeNext();
-                               } else {
-                                   // contenteditable path
-                                   // Clear existing
-                                   target.innerHTML = '';
-                                   const range = document.createRange();
-                                   range.selectNodeContents(target);
-                                   range.collapse(true);
-                                   const sel = window.getSelection();
-                                   sel.removeAllRanges();
-                                   sel.addRange(range);
-                                   // Try execCommand insertText for better app compatibility
-                                   const ok = document.execCommand && document.execCommand('insertText', false, text);
-                                   if (!ok) {
-                                       // Fallback: append text node
-                                       const span = document.createElement('span');
-                                       span.textContent = text;
-                                       target.appendChild(span);
-                                   }
-                                   dispatchInputEvents(target);
-                               }
-                           }
-                           
-                           function clickSendIfAvailable() {
-                               const sendSelectors = [
-                                   'button[data-testid*="send"]',
-                                   'button[aria-label*="Send"]',
-                                   'button[aria-label*="send"]',
-                                   'button[type="submit"]',
-                                   'form button:not([disabled])',
-                                   '[data-testid*="composer"] button:not([disabled])',
-                                   'footer button:not([disabled])[aria-label*="send" i]'
-                               ];
-                               for (const sel of sendSelectors) {
-                                   const btn = document.querySelector(sel);
-                                   if (btn) {
-                                       console.log('Clicking send button:', sel);
-                                       btn.click();
-                                       return true;
-                                   }
-                               }
-                               return false;
-                           }
-                           
-                           if (inputEl) {
-                               console.log('Filling ChatGPT composer with context...');
-                               setComposerValue(inputEl, prompt);
-                               
-                               // Try sending: click send or press Enter
-                               setTimeout(() => {
-                                   const clicked = clickSendIfAvailable();
-                                   if (!clicked) {
-                                       console.log('Send button not found, sending Enter key');
-                                       inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true }));
-                                       inputEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true }));
-                                   }
-                                   console.log('Composer submitted, starting response monitoring');
-                                   setTimeout(() => {
-                                       monitorChatGPTResponseAndClose();
-                                   }, 1500);
-                               }, 700); // small delay to ensure composer updates
-                           } else {
-                               console.log('ChatGPT composer not found, retrying...');
-                               setTimeout(waitForInput, 2000);
-                           }
-                       
-                           // Start monitoring for responses and auto-close
-                           function monitorChatGPTResponseAndClose() {
-                               console.log('Starting response monitoring...');
-                               let responseReceived = false;
-                               let lastMessageCount = 0;
-                               
-                               const observer = new MutationObserver((mutations) => {
-                                   if (responseReceived) return;
-                                   
-                                   mutations.forEach((mutation) => {
-                                       if (mutation.type === 'childList') {
-                                           // Try multiple selectors for ChatGPT responses
-                                           const responseSelectors = [
-                                               '[data-message-author-role="assistant"]',
-                                               '[data-testid*="conversation-turn"]',
-                                               '[data-testid*="message"]',
-                                               '.markdown',
-                                               '.prose',
-                                               '[class*="message"]',
-                                               '[class*="response"]',
-                                               '[class*="assistant"]',
-                                               '[class*="ai"]',
-                                               'div[role="presentation"]',
-                                               'div[data-message-author-role="assistant"]'
-                                           ];
-                                           
-                                           let messages = [];
-                                           for (const selector of responseSelectors) {
-                                               const found = document.querySelectorAll(selector);
-                                               if (found.length > 0) {
-                                                   messages = Array.from(found);
-                                                   console.log('Found messages with selector:', selector, 'Count:', messages.length);
-                                                   break;
-                                               }
-                                           }
-                                           
-                                           if (messages.length > lastMessageCount) {
-                                               console.log('New message detected, count:', messages.length);
-                                               lastMessageCount = messages.length;
-                                               
-                                               // Get the latest message
-                                               const latestMessage = messages[messages.length - 1];
-                                               let responseText = '';
-                                               
-                                               // Try different ways to extract text
-                                               if (latestMessage.textContent) {
-                                                   responseText = latestMessage.textContent;
-                                               } else if (latestMessage.innerText) {
-                                                   responseText = latestMessage.innerText;
-                                               } else if (latestMessage.innerHTML) {
-                                                   // Remove HTML tags
-                                                   const temp = document.createElement('div');
-                                                   temp.innerHTML = latestMessage.innerHTML;
-                                                   responseText = temp.textContent || temp.innerText || '';
-                                               }
-                                               
-                                               responseText = responseText.trim();
-                                               
-                                               if (responseText && responseText.length > 10) {
-                                                   console.log('ChatGPT response detected:', responseText.substring(0, 100) + '...');
-                                                   responseReceived = true;
-                                                   
-                                                   // Send response back to extension
-                                                   chrome.runtime.sendMessage({
-                                                       action: 'aiResponse',
-                                                       response: responseText
-                                                   });
-                                                   
-                                                   // Stop monitoring
-                                                   observer.disconnect();
-                                                   
-                                                   // Close the window after a short delay
-                                                   setTimeout(() => {
-                                                       console.log('Closing ChatGPT window');
-                                                       window.close();
-                                                   }, 3000); // Wait 3 seconds before closing
-                                               }
-                                           }
-                                       }
-                                   });
-                               });
-                               
-                               // Start observing
-                               observer.observe(document.body, {
-                                   childList: true,
-                                   subtree: true
-                               });
-                               
-                               // Also check periodically for responses
-                               const checkInterval = setInterval(() => {
-                                   if (responseReceived) {
-                                       clearInterval(checkInterval);
-                                       return;
-                                   }
-                                   
-                                   console.log('Periodic check for responses...');
-                                   
-                                   // Try to find any response text
-                                   const allText = document.body.textContent || document.body.innerText || '';
-                                   const lines = allText.split('\n');
-                                   const potentialResponse = lines.find(line => 
-                                       line.trim().length > 50 && 
-                                       !line.includes('ChatGPT') && 
-                                       !line.includes('OpenAI') &&
-                                       !line.includes('Sign in') &&
-                                       !line.includes('Get started')
-                                   );
-                                   
-                                   if (potentialResponse && potentialResponse.trim().length > 10) {
-                                       console.log('Found potential response via periodic check:', potentialResponse.substring(0, 100));
-                                       responseReceived = true;
-                                       
-                                       chrome.runtime.sendMessage({
-                                           action: 'aiResponse',
-                                           response: potentialResponse.trim()
-                                       });
-                                       
-                                       observer.disconnect();
-                                       clearInterval(checkInterval);
-                                       
-                                       setTimeout(() => {
-                                           console.log('Closing ChatGPT window (periodic check)');
-                                           window.close();
-                                       }, 2000);
-                                   }
-                               }, 5000); // Check every 5 seconds
-                               
-                               // Stop monitoring after 5 minutes
-                               setTimeout(() => {
-                                   observer.disconnect();
-                                   clearInterval(checkInterval);
-                                   if (!responseReceived) {
-                                       console.log('No response received after 5 minutes, closing window');
-                                       window.close();
-                                   }
-                               }, 300000);
-                           }
-                       
-                           waitForInput();
-                       },
-                       args: [prompt]
-                   });
-                   console.log('Script injection completed successfully');
-               } catch (injectionError) {
-                   console.error('Error injecting script into ChatGPT window:', injectionError);
-                   // Try to close the window if injection failed
-                   if (chatGPTWindowId) {
-                       chrome.windows.remove(chatGPTWindowId).catch(closeError => {
-                           console.error('Error closing ChatGPT window:', closeError);
-                       });
-                   }
-               }
-               
-           } catch (error) {
-               console.error('Error injecting context into ChatGPT window:', error);
-           }
-       }
-       
-       // Handle AI response from ChatGPT
-       function handleAIResponse(response) {
-           console.log('Handling AI response:', response);
-           
-           // Broadcast AI response to all side panels
-           chrome.tabs.query({}, (tabs) => {
-               tabs.forEach(tab => {
-                   chrome.tabs.sendMessage(tab.id, {
-                       action: 'aiResponse',
-                       response: response
-                   }).catch(() => {
-                       // Ignore errors for tabs that don't have content scripts
-                   });
-               });
-           });
-       }
 
 console.log('Background script setup complete');
