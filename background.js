@@ -237,14 +237,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                               'textarea[placeholder*="Message" i]',
                                               'textarea'
                                           ];
-                                           const inputSelector = selectors.join(', ');
-                                           let inputEl;
-                                           try {
-                                               inputEl = await waitFor(inputSelector, 15000);
-                                           } catch (e) {
-                                               window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
-                                               return;
-                                           }
+                                          const inputSelector = selectors.join(', ');
+                                          let inputEl;
+                                          try {
+                                              inputEl = await waitFor(inputSelector, 15000);
+                                              console.log('Found input element:', inputEl);
+                                              console.log('Element classes:', inputEl.className);
+                                              console.log('Element id:', inputEl.id);
+                                              console.log('Is contentEditable:', inputEl.isContentEditable);
+                                          } catch (e) {
+                                              console.error('Input element not found:', e);
+                                              window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
+                                              return;
+                                          }
 
                                           // Build prompt from scraped context fields (not raw JSON)
                                           const ctx = payload.context || {};
@@ -306,10 +311,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       
                                                       await sleep(200);
                                                       console.log('ProseMirror text set:', el.textContent.substring(0, 100));
+                                                      console.log('Full text length:', el.textContent.length);
                                                       return true;
                                                   }
                                               } catch (e) {
                                                   console.error('ProseMirror strategy failed:', e);
+                                              }
+                                              
+                                              // Strategy 1.5: ProseMirror with direct textContent
+                                              try {
+                                                  if (el.isContentEditable && el.id === 'prompt-textarea') {
+                                                      console.log('Using ProseMirror direct textContent strategy');
+                                                      el.focus();
+                                                      el.textContent = text;
+                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+                                                      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                                      await sleep(200);
+                                                      console.log('Direct textContent set:', el.textContent.substring(0, 100));
+                                                      return true;
+                                                  }
+                                              } catch (e) {
+                                                  console.error('Direct textContent strategy failed:', e);
                                               }
                                               
                                               // Strategy 2: Native value setter + input/change (React)
