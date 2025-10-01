@@ -275,10 +275,47 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                           // Multi-strategy setter for React-controlled inputs
                                           const setValueRobust = async (el, text) => {
                                               if (!el) return false;
+                                              console.log('Setting text:', text.substring(0, 100) + '...');
                                               el.focus();
-                                              // Strategy 1: Native value setter + input/change (React)
+                                              
+                                              // Strategy 1: ProseMirror contentEditable (primary)
+                                              try {
+                                                  if (el.isContentEditable && el.classList.contains('ProseMirror')) {
+                                                      console.log('Using ProseMirror strategy');
+                                                      el.focus();
+                                                      
+                                                      // Clear existing content first
+                                                      el.innerHTML = '';
+                                                      
+                                                      // Create paragraph with text
+                                                      const p = document.createElement('p');
+                                                      p.textContent = text;
+                                                      el.appendChild(p);
+                                                      
+                                                      // Set cursor at end
+                                                      const range = document.createRange();
+                                                      const sel = window.getSelection();
+                                                      range.setStartAfter(p);
+                                                      range.collapse(true);
+                                                      sel.removeAllRanges();
+                                                      sel.addRange(range);
+                                                      
+                                                      // Trigger events
+                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+                                                      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                                      
+                                                      await sleep(200);
+                                                      console.log('ProseMirror text set:', el.textContent.substring(0, 100));
+                                                      return true;
+                                                  }
+                                              } catch (e) {
+                                                  console.error('ProseMirror strategy failed:', e);
+                                              }
+                                              
+                                              // Strategy 2: Native value setter + input/change (React)
                                               try {
                                                   if ('value' in el) {
+                                                      console.log('Using value setter strategy');
                                                       const proto = Object.getPrototypeOf(el);
                                                       const desc = Object.getOwnPropertyDescriptor(proto, 'value');
                                                       if (desc && typeof desc.set === 'function') {
@@ -292,46 +329,32 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       if ((el.value || '').length >= Math.min(text.length, 50)) return true;
                                                   }
                                               } catch (_) {}
-                                              // Strategy 2: setRangeText
+                                              
+                                              // Strategy 3: setRangeText
                                               try {
                                                   if (typeof el.setRangeText === 'function') {
+                                                      console.log('Using setRangeText strategy');
                                                       el.setRangeText(text, 0, (el.value || '').length, 'end');
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
                                                       await sleep(100);
                                                       if ((el.value || '').length >= Math.min(text.length, 50)) return true;
                                                   }
                                               } catch (_) {}
-                                              // Strategy 3: contentEditable (ProseMirror)
+                                              
+                                              // Strategy 4: contentEditable with execCommand
                                               try {
                                                   if (el.isContentEditable) {
+                                                      console.log('Using contentEditable execCommand strategy');
                                                       el.focus();
                                                       const sel = window.getSelection();
                                                       const range = document.createRange();
                                                       range.selectNodeContents(el);
-                                                      range.collapse(false); // move caret to end
+                                                      range.collapse(false);
                                                       sel.removeAllRanges();
                                                       sel.addRange(range);
-                                                      // Try paste event first (preferred by ProseMirror)
-                                                      let ok = false;
-                                                      try {
-                                                          const dt = new DataTransfer();
-                                                          dt.setData('text/plain', text);
-                                                          const pasteEvt = new ClipboardEvent('paste', { bubbles: true, clipboardData: dt });
-                                                          ok = el.dispatchEvent(pasteEvt);
-                                                      } catch (_) {}
+                                                      
+                                                      const ok = document.execCommand('insertText', false, text);
                                                       if (!ok) {
-                                                          // Try beforeinput with insertFromPaste
-                                                          try {
-                                                              const bi = new InputEvent('beforeinput', { bubbles: true, inputType: 'insertFromPaste', data: text });
-                                                              ok = el.dispatchEvent(bi);
-                                                          } catch (_) {}
-                                                      }
-                                                      if (!ok) {
-                                                          // Fallback execCommand
-                                                          ok = document.execCommand('insertText', false, text);
-                                                      }
-                                                      if (!ok && !el.textContent) {
-                                                          // Last resort
                                                           el.textContent = text;
                                                       }
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
@@ -339,8 +362,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       return true;
                                                   }
                                               } catch (_) {}
-                                              // Strategy 4: character-by-character fallback
+                                              
+                                              // Strategy 5: character-by-character fallback
                                               try {
+                                                  console.log('Using character-by-character strategy');
                                                   el.focus();
                                                   const str = String(text).slice(0, 8000);
                                                   for (let i = 0; i < str.length; i++) {
