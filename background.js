@@ -382,13 +382,23 @@ async function injectContextToChatGPT(tabId, context) {
            try {
                console.log('Injecting context into ChatGPT window:', tabId);
                
+               // Verify the tab is accessible
+               const tab = await chrome.tabs.get(tabId);
+               console.log('ChatGPT tab URL:', tab.url);
+               
+               if (!tab.url.includes('chatgpt.com') && !tab.url.includes('openai.com')) {
+                   console.error('Tab is not a ChatGPT page:', tab.url);
+                   return;
+               }
+               
                // Create a prompt for ChatGPT
                const prompt = `Please help me write a response based on this context:\n\n${context}\n\nPlease provide a helpful, relevant response that I can use.`;
                
                // Inject script to fill ChatGPT input and monitor response
-               await chrome.scripting.executeScript({
-                   target: { tabId: tabId },
-                   func: (prompt) => {
+               try {
+                   await chrome.scripting.executeScript({
+                       target: { tabId: tabId },
+                       func: (prompt) => {
                        console.log('Starting ChatGPT automation with prompt:', prompt);
                        
                        // Wait for ChatGPT to load
@@ -607,6 +617,15 @@ async function injectContextToChatGPT(tabId, context) {
                    },
                    args: [prompt]
                });
+               } catch (injectionError) {
+                   console.error('Error injecting script into ChatGPT window:', injectionError);
+                   // Try to close the window if injection failed
+                   if (chatGPTWindowId) {
+                       chrome.windows.remove(chatGPTWindowId).catch(closeError => {
+                           console.error('Error closing ChatGPT window:', closeError);
+                       });
+                   }
+               }
                
            } catch (error) {
                console.error('Error injecting context into ChatGPT window:', error);
