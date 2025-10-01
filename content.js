@@ -118,14 +118,22 @@ function addButtonToTextbox(textbox) {
 
 // Function to open side panel
 function openSidePanel() {
-    // Send message to background script to open side panel
-    chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('Error opening side panel:', chrome.runtime.lastError);
+    try {
+        // Check if Chrome runtime is available
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+            chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
+                if (chrome.runtime.lastError) {
+                    console.error('Error opening side panel:', chrome.runtime.lastError);
+                } else {
+                    console.log('Side panel opened');
+                }
+            });
         } else {
-            console.log('Side panel opened');
+            console.warn('Chrome runtime not available - extension may have been reloaded');
         }
-    });
+    } catch (error) {
+        console.error('Error sending message to background script:', error);
+    }
 }
 
 // Function to redact sensitive data
@@ -254,18 +262,26 @@ function addContextToSidebar(textbox) {
         const context = scrapeConversationContext(textbox);
         
         // Send context to background script
-        chrome.runtime.sendMessage({ 
-            action: 'addContext', 
-            context: context 
-        }, (response) => {
-            if (chrome.runtime.lastError) {
-                console.error('Error sending context to background:', chrome.runtime.lastError);
+        try {
+            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+                chrome.runtime.sendMessage({ 
+                    action: 'addContext', 
+                    context: context 
+                }, (response) => {
+                    if (chrome.runtime.lastError) {
+                        console.error('Error sending context to background:', chrome.runtime.lastError);
+                    } else {
+                        console.log('Context sent to background successfully');
+                        // Open side panel to show the context
+                        openSidePanel();
+                    }
+                });
             } else {
-                console.log('Context sent to background successfully');
-                // Open side panel to show the context
-                openSidePanel();
+                console.warn('Chrome runtime not available - cannot send context');
             }
-        });
+        } catch (error) {
+            console.error('Error sending context to background script:', error);
+        }
         
     } catch (error) {
         console.error('Error scraping context:', error);
@@ -281,16 +297,24 @@ function insertTextToField(textbox) {
     insertTextDirectly(textbox, cachedInsertText);
     
     // Also update from background script in case cache is stale
-    chrome.runtime.sendMessage({ action: 'getInsertText' }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('Error getting text from background:', chrome.runtime.lastError);
-            return;
+    try {
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+            chrome.runtime.sendMessage({ action: 'getInsertText' }, (response) => {
+                if (chrome.runtime.lastError) {
+                    console.error('Error getting text from background:', chrome.runtime.lastError);
+                    return;
+                }
+                
+                const textToInsert = response.text || 'Hello from the extension!';
+                console.log('Updated text from background:', textToInsert);
+                cachedInsertText = textToInsert; // Update cache
+            });
+        } else {
+            console.warn('Chrome runtime not available - using cached text only');
         }
-        
-        const textToInsert = response.text || 'Hello from the extension!';
-        console.log('Updated text from background:', textToInsert);
-        cachedInsertText = textToInsert; // Update cache
-    });
+    } catch (error) {
+        console.error('Error getting text from background script:', error);
+    }
 }
 
 // Function to actually insert the text

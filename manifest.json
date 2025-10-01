@@ -1,12 +1,17 @@
 {
   "manifest_version": 3,
   "name": "Smart Side Panel",
-  "version": "2.0",
-  "description": "A Chrome extension that opens a side panel and detects textboxes on web pages",
-  "permissions": [
-    "sidePanel",
-    "activeTab"
-  ],
+  "version": "2.5",
+  "description": "Smart text injection tool that detects textboxes and allows custom text insertion with context scraping and privacy protection",
+        "permissions": [
+            "sidePanel",
+            "activeTab",
+            "storage",
+            "tabs",
+            "scripting",
+            "clipboardWrite",
+            "windows"
+        ],
   "action": {
     "default_title": "Open Side Panel"
   },

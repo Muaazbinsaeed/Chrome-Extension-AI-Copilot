@@ -1,6 +1,25 @@
 // Simple Side Panel JavaScript
 console.log('Side panel loaded');
 
+// Helper function to safely send messages to background script
+function safeSendMessage(message, callback) {
+    try {
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+            chrome.runtime.sendMessage(message, callback);
+        } else {
+            console.warn('Chrome runtime not available - extension may have been reloaded');
+            if (callback) {
+                callback({ error: 'Chrome runtime not available' });
+            }
+        }
+    } catch (error) {
+        console.error('Error sending message to background script:', error);
+        if (callback) {
+            callback({ error: error.message });
+        }
+    }
+}
+
 // Show message when button is clicked
 function showMessage() {
     const messageDiv = document.getElementById('message');
@@ -33,11 +52,14 @@ function saveText() {
     console.log('Saving text:', text);
     
     // Send message to background script to save text
-    chrome.runtime.sendMessage({ 
+    safeSendMessage({ 
         action: 'saveInsertText', 
         text: text 
     }, (response) => {
-        if (chrome.runtime.lastError) {
+        if (response && response.error) {
+            console.error('Error sending message to background:', response.error);
+            showMessage('Error: Could not communicate with background script!');
+        } else if (chrome.runtime.lastError) {
             console.error('Error sending message to background:', chrome.runtime.lastError);
             showMessage('Error: Could not communicate with background script!');
         } else if (response && response.success) {
@@ -77,11 +99,14 @@ function notifyContentScripts(text) {
     showStatusMessage('Broadcasting text to all tabs...', false);
     
     // Send message to background script to broadcast to all tabs
-    chrome.runtime.sendMessage({ 
+    safeSendMessage({ 
         action: 'broadcastTextUpdate', 
         text: text 
     }, (response) => {
-        if (chrome.runtime.lastError) {
+        if (response && response.error) {
+            console.error('Error sending message to background:', response.error);
+            showStatusMessage('Error: Could not broadcast text update', true);
+        } else if (chrome.runtime.lastError) {
             console.error('Error sending message to background:', chrome.runtime.lastError);
             showStatusMessage('Error: Could not broadcast text update', true);
         } else {
