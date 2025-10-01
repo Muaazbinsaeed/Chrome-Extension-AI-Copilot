@@ -46,20 +46,40 @@ function saveText() {
     });
 }
 
+// Show status message
+function showStatusMessage(message, isError = false) {
+    const statusDiv = document.getElementById('status-message');
+    if (statusDiv) {
+        statusDiv.textContent = message;
+        statusDiv.style.display = 'block';
+        statusDiv.style.backgroundColor = isError ? '#ffebee' : '#e8f5e8';
+        statusDiv.style.color = isError ? '#c62828' : '#2e7d32';
+        statusDiv.style.border = isError ? '1px solid #ffcdd2' : '1px solid #c8e6c9';
+        
+        // Hide after 3 seconds
+        setTimeout(() => {
+            statusDiv.style.display = 'none';
+        }, 3000);
+    }
+}
+
 // Notify all content scripts about text update
 function notifyContentScripts(text) {
-    chrome.tabs.query({}, (tabs) => {
-        tabs.forEach(tab => {
-            chrome.tabs.sendMessage(tab.id, { 
-                action: 'textUpdated', 
-                text: text 
-            }, (response) => {
-                if (chrome.runtime.lastError) {
-                    // Ignore errors for tabs without content script
-                    console.log('No content script in tab:', tab.id);
-                }
-            });
-        });
+    console.log('Notifying content scripts with text:', text);
+    showStatusMessage('Broadcasting text to all tabs...', false);
+    
+    // Send message to background script to broadcast to all tabs
+    chrome.runtime.sendMessage({ 
+        action: 'broadcastTextUpdate', 
+        text: text 
+    }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error sending message to background:', chrome.runtime.lastError);
+            showStatusMessage('Error: Could not broadcast text update', true);
+        } else {
+            console.log('Text update broadcasted successfully');
+            showStatusMessage('Text updated and sent to all tabs!', false);
+        }
     });
 }
 

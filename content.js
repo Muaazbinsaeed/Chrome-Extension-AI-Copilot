@@ -249,9 +249,11 @@ if (document.readyState === 'loading') {
 
 // Listen for messages from background script
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    console.log('Content script received message:', request);
     if (request.action === 'textUpdated') {
         console.log('Text updated from side panel:', request.text);
         cachedInsertText = request.text;
+        console.log('Cached text updated to:', cachedInsertText);
         sendResponse({ success: true });
     }
 });

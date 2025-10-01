@@ -39,6 +39,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         });
         return true; // Keep message channel open for async response
     }
+    
+    if (request.action === 'broadcastTextUpdate') {
+        console.log('Broadcasting text update to all tabs:', request.text);
+        chrome.tabs.query({}, (tabs) => {
+            console.log('Found tabs for broadcast:', tabs.length);
+            tabs.forEach(tab => {
+                chrome.tabs.sendMessage(tab.id, { 
+                    action: 'textUpdated', 
+                    text: request.text 
+                }, (response) => {
+                    if (chrome.runtime.lastError) {
+                        console.log('No content script in tab:', tab.id, chrome.runtime.lastError.message);
+                    } else {
+                        console.log('Text update sent to tab:', tab.id);
+                    }
+                });
+            });
+        });
+        sendResponse({ success: true });
+        return true;
+    }
 });
 
 // Function to open side panel
