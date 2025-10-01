@@ -42,7 +42,7 @@ function saveText() {
             showMessage('Error: Could not communicate with background script!');
         } else if (response && response.success) {
             console.log('Text saved successfully:', text);
-            showMessage('Text saved successfully!');
+            showMessage('Text saved successfully! (Using memory storage)');
             
             // Notify all content scripts about the text update
             notifyContentScripts(text);

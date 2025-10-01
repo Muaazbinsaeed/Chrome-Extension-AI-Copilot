@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Storage Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Memory Storage Test Page</h1>
+    
+    <div class="info">
+        <h3>📋 Instructions:</h3>
+        <ol>
+            <li>Make sure the Chrome extension is loaded and enabled</li>
+            <li>You should see blue "📋 Open" and green "📝 Insert" buttons next to text fields</li>
+            <li>Test the text insertion functionality below</li>
+            <li>Check the browser console for debug messages</li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 1: Basic Text Input</h3>
+        <input type="text" id="test-input-1" placeholder="Click the Insert button to add text here">
+        <p><small>Expected: Green "📝 Insert" button should appear next to this input</small></p>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 2: Textarea</h3>
+        <textarea id="test-textarea" placeholder="Click the Insert button to add text here"></textarea>
+        <p><small>Expected: Green "📝 Insert" button should appear next to this textarea</small></p>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 3: Email Input</h3>
+        <input type="email" id="test-email" placeholder="Click the Insert button to add text here">
+        <p><small>Expected: Green "📝 Insert" button should appear next to this input</small></p>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 4: Search Input</h3>
+        <input type="search" id="test-search" placeholder="Click the Insert button to add text here">
+        <p><small>Expected: Green "📝 Insert" button should appear next to this input</small></p>
+    </div>
+
+    <div class="test-section success">
+        <h3>✅ Expected Behavior:</h3>
+        <ul>
+            <li>Blue "📋 Open" and green "📝 Insert" buttons appear next to all text inputs</li>
+            <li>Clicking "📝 Insert" inserts the text from the side panel</li>
+            <li>Text is inserted at the cursor position</li>
+            <li>Console shows debug messages about memory storage</li>
+        </ul>
+    </div>
+
+    <div class="test-section info">
+        <h3>🔍 Debug Information:</h3>
+        <p>Open the browser console (F12) to see debug messages:</p>
+        <ul>
+            <li><strong>Content Script:</strong> "Content script loaded", "Found X textboxes", "Adding buttons to textbox"</li>
+            <li><strong>Background Script:</strong> "Using memory storage fallback - current text: [text]"</li>
+            <li><strong>Insert Button:</strong> "Insert button clicked!", "Using cached text: [text]"</li>
+        </ul>
+    </div>
+
+    <script>
+        // Add some event listeners to test if the page is working
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Test page loaded - looking for extension buttons...');
+            
+            // Check for buttons after a short delay
+            setTimeout(() => {
+                const buttons = document.querySelectorAll('.textbox-buttons');
+                console.log(`Found ${buttons.length} button containers`);
+                
+                if (buttons.length > 0) {
+                    console.log('✅ Extension buttons detected!');
+                } else {
+                    console.log('❌ No extension buttons found - check if extension is loaded');
+                }
+            }, 2000);
+        });
+    </script>
+</body>
+</html>

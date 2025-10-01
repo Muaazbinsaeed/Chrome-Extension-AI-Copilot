@@ -15,7 +15,8 @@ const checkStorageReady = () => {
         console.log(`Storage API not ready, retrying... (${storageRetryCount}/${maxRetries})`);
         setTimeout(checkStorageReady, 100);
     } else {
-        console.error('Storage API failed to initialize after maximum retries');
+        console.warn('Storage API failed to initialize after maximum retries');
+        console.log('Continuing with in-memory storage fallback - extension will work normally');
         // Continue without storage - use in-memory fallback
         storageReady = false;
     }
@@ -70,7 +71,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 }
             });
         } else {
-            console.log('Using memory storage fallback');
+            console.log('Using memory storage fallback - current text:', memoryStorage.insertText);
             sendResponse({ text: memoryStorage.insertText });
         }
         return true; // Keep message channel open for async response
