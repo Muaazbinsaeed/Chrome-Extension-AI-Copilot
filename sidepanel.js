@@ -182,32 +182,137 @@ function notifyContentScripts(text) {
            console.log('Context displayed successfully');
        }
 
-       // Clear context
-       function clearContext() {
-           const contextSection = document.getElementById('context-section');
-           const contextContent = document.getElementById('context-content');
-           
-           if (contextSection) {
-               contextSection.style.display = 'none';
-           }
-           
-           if (contextContent) {
-               contextContent.innerHTML = '<div id="context-loading">Loading context...</div>';
-           }
+// Summarize context and add to text field
+function summarizeContext() {
+    console.log('Summarizing context...');
+    
+    // Get current context
+    chrome.runtime.sendMessage({ 
+        action: 'getContext' 
+    }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error getting context for summarization:', chrome.runtime.lastError);
+            showStatusMessage('Error: Could not get context for summarization', true);
+            return;
+        }
+        
+        const context = response && response.context;
+        if (!context) {
+            showStatusMessage('No context available to summarize', true);
+            return;
+        }
+        
+        // Generate summary
+        const summary = generateContextSummary(context);
+        console.log('Generated summary:', summary);
+        
+        // Add summary to text field
+        const textarea = document.getElementById('custom-text');
+        if (textarea) {
+            const currentText = textarea.value.trim();
+            const newText = currentText ? `${currentText}\n\n--- Context Summary ---\n${summary}` : summary;
+            textarea.value = newText;
+            
+            // Save the updated text
+            saveText();
+            
+            showStatusMessage('Context summarized and added to text field!', false);
+        } else {
+            showStatusMessage('Error: Could not find text field', true);
+        }
+    });
+}
 
-           // Clear context from storage
-           chrome.runtime.sendMessage({ 
-               action: 'addContext', 
-               context: null 
-           }, (response) => {
-               if (chrome.runtime.lastError) {
-                   console.error('Error clearing context:', chrome.runtime.lastError);
-               } else {
-                   console.log('Context cleared successfully');
-                   showStatusMessage('Context cleared!', false);
-               }
-           });
-       }
+// Generate a summary from the scraped context
+function generateContextSummary(context) {
+    let summary = '';
+    
+    // Add page information
+    if (context.pageInfo) {
+        summary += `Page: ${context.pageInfo.title || 'Untitled'}\n`;
+        summary += `URL: ${context.pageInfo.url || 'Unknown'}\n`;
+        if (context.pageInfo.domain) {
+            summary += `Domain: ${context.pageInfo.domain}\n`;
+        }
+        summary += '\n';
+    }
+    
+    // Add textbox information
+    if (context.textboxInfo) {
+        summary += `Textbox Context:\n`;
+        summary += `- Type: ${context.textboxInfo.type || 'text'}\n`;
+        if (context.textboxInfo.placeholder) {
+            summary += `- Placeholder: ${context.textboxInfo.placeholder}\n`;
+        }
+        if (context.textboxInfo.name) {
+            summary += `- Name: ${context.textboxInfo.name}\n`;
+        }
+        summary += '\n';
+    }
+    
+    // Add conversation summary
+    if (context.conversation) {
+        const conversationText = context.conversation.trim();
+        if (conversationText) {
+            // Extract key points from conversation
+            const sentences = conversationText.split(/[.!?]+/).filter(s => s.trim().length > 10);
+            const keySentences = sentences.slice(0, 5); // Take first 5 meaningful sentences
+            
+            summary += `Conversation Summary:\n`;
+            keySentences.forEach((sentence, index) => {
+                summary += `${index + 1}. ${sentence.trim()}\n`;
+            });
+            summary += '\n';
+        }
+    }
+    
+    // Add textbox context summary
+    if (context.textboxContext) {
+        const contextText = context.textboxContext.trim();
+        if (contextText) {
+            // Extract key information around the textbox
+            const words = contextText.split(/\s+/);
+            const keyWords = words.filter(word => 
+                word.length > 3 && 
+                !['the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her', 'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'its', 'may', 'new', 'now', 'old', 'see', 'two', 'way', 'who', 'boy', 'did', 'man', 'oil', 'sit', 'try', 'use', 'why'].includes(word.toLowerCase())
+            ).slice(0, 10);
+            
+            summary += `Key Context: ${keyWords.join(', ')}\n\n`;
+        }
+    }
+    
+    // Add timestamp
+    summary += `Generated: ${new Date().toLocaleString()}`;
+    
+    return summary;
+}
+
+// Clear context
+function clearContext() {
+    const contextSection = document.getElementById('context-section');
+    const contextContent = document.getElementById('context-content');
+    
+    if (contextSection) {
+        contextSection.style.display = 'none';
+    }
+    
+    if (contextContent) {
+        contextContent.innerHTML = '<div id="context-loading">Loading context...</div>';
+    }
+
+    // Clear context from storage
+    chrome.runtime.sendMessage({ 
+        action: 'addContext', 
+        context: null 
+    }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error clearing context:', chrome.runtime.lastError);
+        } else {
+            console.log('Context cleared successfully');
+            showStatusMessage('Context cleared!', false);
+        }
+    });
+}
 
 // Load saved text
 function loadSavedText() {
@@ -261,10 +366,15 @@ function init() {
         clearButton.addEventListener('click', clearText);
     }
     
-    // Set up context button listener
+    // Set up context button listeners
     const clearContextButton = document.getElementById('clear-context');
     if (clearContextButton) {
         clearContextButton.addEventListener('click', clearContext);
+    }
+    
+    const summarizeContextButton = document.getElementById('summarize-context');
+    if (summarizeContextButton) {
+        summarizeContextButton.addEventListener('click', summarizeContext);
     }
     
     // Load saved text
