@@ -329,6 +329,36 @@ function insertTextDirectly(textbox, textToInsert) {
         textbox.focus();
         console.log('Textbox focused');
         
+        // Handle contenteditable elements (like ProseMirror)
+        if (textbox.isContentEditable) {
+            console.log('Inserting into contenteditable element');
+            
+            // Use document.execCommand for contenteditable
+            const selection = window.getSelection();
+            if (selection && selection.rangeCount > 0) {
+                const range = selection.getRangeAt(0);
+                range.deleteContents();
+                const textNode = document.createTextNode(textToInsert);
+                range.insertNode(textNode);
+                
+                // Move cursor to end of inserted text
+                range.setStartAfter(textNode);
+                range.collapse(true);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            } else {
+                // Fallback: use execCommand
+                document.execCommand('insertText', false, textToInsert);
+            }
+            
+            // Trigger input events
+            textbox.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+            textbox.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+            console.log('Text inserted into contenteditable successfully');
+            return;
+        }
+        
+        // Handle regular input/textarea elements
         // Insert text at cursor position or replace selection
         const start = textbox.selectionStart || 0;
         const end = textbox.selectionEnd || 0;
@@ -367,13 +397,15 @@ function insertTextDirectly(textbox, textToInsert) {
 
 // Function to detect and process textboxes
 function detectTextboxes() {
-    // Selectors for different types of text inputs
+    // Selectors for different types of text inputs (including contenteditable)
     const textboxSelectors = [
         'input[type="text"]:not([readonly]):not([disabled])',
         'input[type="email"]:not([readonly]):not([disabled])',
         'input[type="password"]:not([readonly]):not([disabled])',
         'input[type="search"]:not([readonly]):not([disabled])',
-        'textarea:not([readonly]):not([disabled])'
+        'textarea:not([readonly]):not([disabled])',
+        'div[contenteditable="true"]',
+        '[contenteditable="true"]'
     ];
 
     // Find all textboxes
@@ -388,6 +420,13 @@ function detectTextboxes() {
         // Skip if textbox is hidden or disabled
         if (textbox.offsetParent === null || textbox.disabled) {
             console.log(`Skipping textbox ${index} - hidden or disabled`);
+            return;
+        }
+        
+        // Skip hidden fallback textareas (like ChatGPT's)
+        const computedStyle = window.getComputedStyle(textbox);
+        if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
+            console.log(`Skipping textbox ${index} - CSS hidden`);
             return;
         }
 
