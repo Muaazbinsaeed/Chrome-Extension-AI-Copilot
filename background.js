@@ -348,7 +348,7 @@ async function injectContextToChatGPT(tabId, context) {
                const chatGPTUrl = 'https://chat.openai.com/';
                
                // Open ChatGPT in new window
-               const window = await chrome.windows.create({ 
+               const createdWindow = await chrome.windows.create({ 
                    url: chatGPTUrl,
                    type: 'popup',
                    width: 1200,
@@ -357,7 +357,7 @@ async function injectContextToChatGPT(tabId, context) {
                    top: 100
                });
                
-               chatGPTWindowId = window.id;
+               chatGPTWindowId = createdWindow.id;
                console.log('ChatGPT window opened with ID:', chatGPTWindowId);
                
                // Get the tab ID from the window
