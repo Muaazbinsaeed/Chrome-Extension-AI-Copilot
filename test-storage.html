@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Storage API Test</title>
+</head>
+<body>
+    <h1>Storage API Test</h1>
+    <button id="test-storage">Test Storage API</button>
+    <div id="result"></div>
+
+    <script>
+        document.getElementById('test-storage').addEventListener('click', () => {
+            const resultDiv = document.getElementById('result');
+            
+            // Test if chrome.storage is available
+            if (typeof chrome === 'undefined') {
+                resultDiv.innerHTML = '❌ Chrome API not available';
+                return;
+            }
+            
+            if (typeof chrome.storage === 'undefined') {
+                resultDiv.innerHTML = '❌ chrome.storage not available';
+                return;
+            }
+            
+            if (!chrome.storage.local) {
+                resultDiv.innerHTML = '❌ chrome.storage.local not available';
+                return;
+            }
+            
+            // Test storage operations
+            chrome.storage.local.set({ testKey: 'test value' }, () => {
+                if (chrome.runtime.lastError) {
+                    resultDiv.innerHTML = '❌ Error setting storage: ' + chrome.runtime.lastError.message;
+                    return;
+                }
+                
+                chrome.storage.local.get(['testKey'], (result) => {
+                    if (chrome.runtime.lastError) {
+                        resultDiv.innerHTML = '❌ Error getting storage: ' + chrome.runtime.lastError.message;
+                        return;
+                    }
+                    
+                    if (result.testKey === 'test value') {
+                        resultDiv.innerHTML = '✅ Storage API working correctly!';
+                    } else {
+                        resultDiv.innerHTML = '❌ Storage test failed';
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

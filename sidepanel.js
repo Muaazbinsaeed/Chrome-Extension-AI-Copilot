@@ -32,6 +32,13 @@ function saveText() {
     const text = textarea.value;
     console.log('Saving text:', text);
     
+    // Check if storage API is available
+    if (typeof chrome.storage === 'undefined' || !chrome.storage.local) {
+        console.error('Chrome storage API not available');
+        showMessage('Error: Storage API not available!');
+        return;
+    }
+    
     chrome.storage.local.set({ insertText: text }, () => {
         if (chrome.runtime.lastError) {
             console.error('Error saving text:', chrome.runtime.lastError);
@@ -93,6 +100,13 @@ function clearText() {
 // Load saved text
 function loadSavedText() {
     console.log('Loading saved text...');
+    
+    // Check if storage API is available
+    if (typeof chrome.storage === 'undefined' || !chrome.storage.local) {
+        console.error('Chrome storage API not available');
+        return;
+    }
+    
     chrome.storage.local.get(['insertText'], (result) => {
         if (chrome.runtime.lastError) {
             console.error('Error loading text:', chrome.runtime.lastError);

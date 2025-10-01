@@ -1,6 +1,19 @@
 // Simple background script for side panel extension
 console.log('Simple side panel extension loaded');
 
+// Wait for storage API to be available
+let storageReady = false;
+const checkStorageReady = () => {
+    if (typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+        storageReady = true;
+        console.log('Storage API is ready');
+    } else {
+        console.log('Storage API not ready, retrying...');
+        setTimeout(checkStorageReady, 100);
+    }
+};
+checkStorageReady();
+
 // Handle extension installation
 chrome.runtime.onInstalled.addListener((details) => {
     console.log('Extension installed:', details.reason);
@@ -27,6 +40,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     
     if (request.action === 'getInsertText') {
         console.log('Getting insert text from storage');
+        
+        // Check if storage API is available
+        if (!storageReady || typeof chrome.storage === 'undefined' || !chrome.storage.local) {
+            console.error('Chrome storage API not available or not ready');
+            sendResponse({ text: 'Hello from the extension!' });
+            return true;
+        }
+        
         chrome.storage.local.get(['insertText'], (result) => {
             if (chrome.runtime.lastError) {
                 console.error('Error getting text from storage:', chrome.runtime.lastError);
