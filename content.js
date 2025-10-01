@@ -59,6 +59,7 @@ function addButtonToTextbox(textbox) {
     });
 
     insertButton.addEventListener('click', (e) => {
+        console.log('Insert button clicked!');
         e.preventDefault();
         e.stopPropagation();
         insertTextToField(textbox);
@@ -94,31 +95,52 @@ function openSidePanel() {
 
 // Function to insert text into field
 function insertTextToField(textbox) {
+    console.log('Insert text button clicked for textbox:', textbox);
+    
     // Get stored text from Chrome storage
     chrome.storage.local.get(['insertText'], (result) => {
         const textToInsert = result.insertText || 'Hello from the extension!';
+        console.log('Text to insert:', textToInsert);
         
-        // Focus the textbox
-        textbox.focus();
-        
-        // Insert text at cursor position or replace selection
-        const start = textbox.selectionStart || 0;
-        const end = textbox.selectionEnd || 0;
-        const value = textbox.value;
-        
-        // Insert text at cursor position
-        const newValue = value.substring(0, start) + textToInsert + value.substring(end);
-        textbox.value = newValue;
-        
-        // Set cursor position after inserted text
-        const newCursorPos = start + textToInsert.length;
-        textbox.setSelectionRange(newCursorPos, newCursorPos);
-        
-        // Trigger input event to notify the page
-        textbox.dispatchEvent(new Event('input', { bubbles: true }));
-        textbox.dispatchEvent(new Event('change', { bubbles: true }));
-        
-        console.log('Text inserted:', textToInsert);
+        try {
+            // Focus the textbox
+            textbox.focus();
+            console.log('Textbox focused');
+            
+            // Insert text at cursor position or replace selection
+            const start = textbox.selectionStart || 0;
+            const end = textbox.selectionEnd || 0;
+            const value = textbox.value || '';
+            
+            console.log('Selection start:', start, 'end:', end, 'value length:', value.length);
+            
+            // Insert text at cursor position
+            const newValue = value.substring(0, start) + textToInsert + value.substring(end);
+            textbox.value = newValue;
+            console.log('New value set:', newValue);
+            
+            // Set cursor position after inserted text
+            const newCursorPos = start + textToInsert.length;
+            textbox.setSelectionRange(newCursorPos, newCursorPos);
+            console.log('Cursor set to position:', newCursorPos);
+            
+            // Trigger input event to notify the page
+            const inputEvent = new Event('input', { bubbles: true, cancelable: true });
+            const changeEvent = new Event('change', { bubbles: true, cancelable: true });
+            
+            textbox.dispatchEvent(inputEvent);
+            textbox.dispatchEvent(changeEvent);
+            
+            // Also trigger keyup event for better compatibility
+            const keyupEvent = new Event('keyup', { bubbles: true, cancelable: true });
+            textbox.dispatchEvent(keyupEvent);
+            
+            console.log('Events dispatched successfully');
+            console.log('Text inserted successfully:', textToInsert);
+            
+        } catch (error) {
+            console.error('Error inserting text:', error);
+        }
     });
 }
 
@@ -142,12 +164,16 @@ function detectTextboxes() {
     console.log(`Found ${textboxes.length} textboxes`);
 
     // Add buttons to each textbox
-    textboxes.forEach(textbox => {
+    textboxes.forEach((textbox, index) => {
+        console.log(`Processing textbox ${index}:`, textbox);
+        
         // Skip if textbox is hidden or disabled
         if (textbox.offsetParent === null || textbox.disabled) {
+            console.log(`Skipping textbox ${index} - hidden or disabled`);
             return;
         }
 
+        console.log(`Adding buttons to textbox ${index}`);
         addButtonToTextbox(textbox);
     });
 }

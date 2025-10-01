@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Page for Text Insertion</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .form-group {
+            margin: 20px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        .info {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #2196F3;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Text Insertion Test Page</h1>
+    
+    <div class="info">
+        <strong>Instructions:</strong>
+        <ol>
+            <li>Make sure the Chrome extension is loaded and enabled</li>
+            <li>You should see blue "📋 Open" and green "📝 Insert" buttons next to each text field below</li>
+            <li>Click the "📝 Insert" button to test text insertion</li>
+            <li>Check the browser console (F12) for debug messages</li>
+        </ol>
+    </div>
+
+    <div class="form-group">
+        <label for="text-input">Text Input:</label>
+        <input type="text" id="text-input" placeholder="Click the Insert button to add text here">
+    </div>
+
+    <div class="form-group">
+        <label for="email-input">Email Input:</label>
+        <input type="email" id="email-input" placeholder="Email address">
+    </div>
+
+    <div class="form-group">
+        <label for="textarea-input">Textarea:</label>
+        <textarea id="textarea-input" placeholder="Large text area for testing"></textarea>
+    </div>
+
+    <div class="form-group">
+        <label for="search-input">Search Input:</label>
+        <input type="search" id="search-input" placeholder="Search something">
+    </div>
+
+    <div class="form-group">
+        <label for="password-input">Password Input:</label>
+        <input type="password" id="password-input" placeholder="Password field">
+    </div>
+
+    <div class="info">
+        <strong>Debug Information:</strong>
+        <p>Open the browser console (F12) to see debug messages when you click the Insert buttons.</p>
+        <p>If you don't see the buttons, check that the extension is loaded and the content script is running.</p>
+    </div>
+
+    <script>
+        // Add some event listeners to test if the page is working
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Test page loaded');
+            
+            // Add change listeners to show when text is inserted
+            const inputs = document.querySelectorAll('input, textarea');
+            inputs.forEach((input, index) => {
+                input.addEventListener('input', function() {
+                    console.log(`Input ${index} changed:`, this.value);
+                });
+                
+                input.addEventListener('change', function() {
+                    console.log(`Input ${index} changed (change event):`, this.value);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

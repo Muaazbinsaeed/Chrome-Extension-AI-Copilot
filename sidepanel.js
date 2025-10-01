@@ -24,11 +24,22 @@ function updateTime() {
 // Save text to storage
 function saveText() {
     const textarea = document.getElementById('custom-text');
+    if (!textarea) {
+        console.error('Textarea not found!');
+        return;
+    }
+    
     const text = textarea.value;
+    console.log('Saving text:', text);
     
     chrome.storage.local.set({ insertText: text }, () => {
-        console.log('Text saved:', text);
-        showMessage('Text saved successfully!');
+        if (chrome.runtime.lastError) {
+            console.error('Error saving text:', chrome.runtime.lastError);
+            showMessage('Error saving text!');
+        } else {
+            console.log('Text saved successfully:', text);
+            showMessage('Text saved successfully!');
+        }
     });
 }
 
@@ -41,10 +52,24 @@ function clearText() {
 
 // Load saved text
 function loadSavedText() {
+    console.log('Loading saved text...');
     chrome.storage.local.get(['insertText'], (result) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error loading text:', chrome.runtime.lastError);
+            return;
+        }
+        
+        console.log('Loaded text from storage:', result);
         const textarea = document.getElementById('custom-text');
-        if (textarea && result.insertText) {
-            textarea.value = result.insertText;
+        if (textarea) {
+            if (result.insertText) {
+                textarea.value = result.insertText;
+                console.log('Text loaded into textarea:', result.insertText);
+            } else {
+                console.log('No saved text found, using default');
+            }
+        } else {
+            console.error('Textarea not found for loading text');
         }
     });
 }
