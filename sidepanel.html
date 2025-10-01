@@ -44,9 +44,42 @@
             cursor: pointer;
             margin: 10px 5px;
         }
-        .button:hover {
-            background: #1976D2;
-        }
+               .button:hover {
+                   background: #1976D2;
+               }
+               .text-input-section {
+                   margin: 15px 0;
+                   padding: 15px;
+                   background: #f8f9fa;
+                   border-radius: 5px;
+                   border: 1px solid #e9ecef;
+               }
+               .text-input-section label {
+                   display: block;
+                   margin-bottom: 8px;
+                   color: #333;
+               }
+               .text-input-section textarea {
+                   width: 100%;
+                   min-height: 80px;
+                   padding: 10px;
+                   border: 1px solid #ddd;
+                   border-radius: 4px;
+                   font-family: Arial, sans-serif;
+                   font-size: 14px;
+                   resize: vertical;
+                   box-sizing: border-box;
+               }
+               .text-input-section textarea:focus {
+                   outline: none;
+                   border-color: #2196F3;
+                   box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
+               }
+               .text-input-section .button {
+                   margin: 8px 5px 0 0;
+                   font-size: 12px;
+                   padding: 6px 12px;
+               }
     </style>
 </head>
 <body>
@@ -57,18 +90,26 @@
             <strong>✅ Success!</strong> This side panel opened when you clicked the extension button.
         </div>
         
-        <div class="sample-text">
-            <h3>Sample Text Content</h3>
-            <p>This is a simple side panel that demonstrates how Chrome extensions can open side panels. The side panel appears on the right side of the browser and stays open while you browse other tabs.</p>
-            
-            <p>Features of this side panel:</p>
-            <ul>
-                <li>Opens when extension button is clicked</li>
-                <li>Stays persistent while browsing</li>
-                <li>Shows sample content</li>
-                <li>Clean and simple design</li>
-            </ul>
-        </div>
+               <div class="sample-text">
+                   <h3>Text Injection Tool</h3>
+                   <p>This side panel allows you to insert custom text into any textbox on web pages. Configure your text below and use the "Insert" buttons that appear next to textboxes.</p>
+                   
+                   <div class="text-input-section">
+                       <label for="custom-text"><strong>Text to Insert:</strong></label>
+                       <textarea id="custom-text" placeholder="Enter the text you want to insert into textboxes...">Hello from the extension!</textarea>
+                       <button id="save-text" class="button">💾 Save Text</button>
+                       <button id="clear-text" class="button">🗑️ Clear</button>
+                   </div>
+                   
+                   <p><strong>How to use:</strong></p>
+                   <ul>
+                       <li>Type your text in the box above</li>
+                       <li>Click "Save Text" to store it</li>
+                       <li>Visit any webpage with textboxes</li>
+                       <li>Click the green "📝 Insert" button next to any textbox</li>
+                       <li>Your text will be inserted at the cursor position</li>
+                   </ul>
+               </div>
         
                <div class="info">
                    <strong>How to use:</strong>

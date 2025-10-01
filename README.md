@@ -6,7 +6,10 @@ A Chrome extension that opens a side panel and automatically detects textboxes o
 
 - **Side Panel**: Opens on the right side of Chrome when extension icon is clicked
 - **Smart Textbox Detection**: Automatically detects textboxes, textareas, and input fields on web pages
-- **Inline Buttons**: Adds "📋 Open Side Panel" buttons directly to textboxes
+- **Dual Inline Buttons**: Adds "📋 Open" and "📝 Insert" buttons directly to textboxes
+- **Text Injection**: Insert custom text into any textbox with a single click
+- **Modifiable Text**: Edit and save custom text in the side panel
+- **Persistent Storage**: Text is saved and loaded automatically
 - **Interactive Buttons**: Test button shows a message, Update Time button refreshes the clock
 - **Real-time Clock**: Displays current time and updates every second
 - **Dynamic Detection**: Detects new textboxes added to pages dynamically
@@ -31,6 +34,33 @@ Chrome-Extension-ai-chatbot/
 3. **Enable Developer Mode** (toggle in top-right corner)
 4. **Click "Load unpacked"** and select this project folder
 5. **Click the extension icon** in Chrome toolbar to open the side panel
+
+## 🎯 How to Use
+
+### Text Injection Feature:
+1. **Configure your text** in the side panel:
+   - Type your custom text in the textarea
+   - Click "💾 Save Text" to store it
+   - Click "🗑️ Clear" to clear the text
+2. **Insert text into textboxes**:
+   - Visit any webpage with textboxes
+   - Click the green "📝 Insert" button next to any textbox
+   - Your text will be inserted at the cursor position
+3. **Text is persistent** - it's saved and loaded automatically
+
+### Side Panel Features:
+1. **Test the buttons** in the side panel:
+   - "Test Button" shows a temporary message
+   - "Update Time" refreshes the clock display
+2. **Side panel stays open** while you browse other tabs
+3. **Click the extension icon again** to close the side panel
+
+### Textbox Detection:
+- The extension automatically detects textboxes, textareas, and input fields on web pages
+- Two buttons appear next to each textbox:
+  - "📋 Open" - opens the side panel
+  - "📝 Insert" - inserts your saved text
+- Works on all websites and detects new textboxes added dynamically
 
 ## 📋 How It Works
 
