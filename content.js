@@ -1,6 +1,9 @@
 // Content script for detecting textboxes and adding side panel buttons
 console.log('Content script loaded');
 
+// Cache for the current insert text
+let cachedInsertText = 'Hello from the extension!';
+
 // Function to add buttons to textbox
 function addButtonToTextbox(textbox) {
     // Check if buttons already exist
@@ -97,18 +100,20 @@ function openSidePanel() {
 function insertTextToField(textbox) {
     console.log('Insert text button clicked for textbox:', textbox);
     
-    // Request text from background script
+    // Use cached text first for immediate response
+    console.log('Using cached text:', cachedInsertText);
+    insertTextDirectly(textbox, cachedInsertText);
+    
+    // Also update from background script in case cache is stale
     chrome.runtime.sendMessage({ action: 'getInsertText' }, (response) => {
         if (chrome.runtime.lastError) {
             console.error('Error getting text from background:', chrome.runtime.lastError);
-            // Use default text as fallback
-            insertTextDirectly(textbox, 'Hello from the extension!');
             return;
         }
         
         const textToInsert = response.text || 'Hello from the extension!';
-        console.log('Text to insert:', textToInsert);
-        insertTextDirectly(textbox, textToInsert);
+        console.log('Updated text from background:', textToInsert);
+        cachedInsertText = textToInsert; // Update cache
     });
 }
 
@@ -241,6 +246,15 @@ if (document.readyState === 'loading') {
 } else {
     init();
 }
+
+// Listen for messages from background script
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'textUpdated') {
+        console.log('Text updated from side panel:', request.text);
+        cachedInsertText = request.text;
+        sendResponse({ success: true });
+    }
+});
 
 // Clean up when page unloads
 window.addEventListener('beforeunload', () => {

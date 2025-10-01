@@ -39,7 +39,27 @@ function saveText() {
         } else {
             console.log('Text saved successfully:', text);
             showMessage('Text saved successfully!');
+            
+            // Notify all content scripts about the text update
+            notifyContentScripts(text);
         }
+    });
+}
+
+// Notify all content scripts about text update
+function notifyContentScripts(text) {
+    chrome.tabs.query({}, (tabs) => {
+        tabs.forEach(tab => {
+            chrome.tabs.sendMessage(tab.id, { 
+                action: 'textUpdated', 
+                text: text 
+            }, (response) => {
+                if (chrome.runtime.lastError) {
+                    // Ignore errors for tabs without content script
+                    console.log('No content script in tab:', tab.id);
+                }
+            });
+        });
     });
 }
 
