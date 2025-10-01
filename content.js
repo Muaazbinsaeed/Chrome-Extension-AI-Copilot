@@ -270,7 +270,7 @@ function addContextToSidebar(textbox) {
 }
 
 // Helper: robust runtime messaging with retries for transient errors
-function sendMessageWithRetry(message, maxRetries = 5, delayMs = 250) {
+function sendMessageWithRetry(message, maxRetries = 7, baseDelayMs = 200) {
     return new Promise((resolve, reject) => {
         const trySend = (attempt) => {
             if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
@@ -286,11 +286,14 @@ function sendMessageWithRetry(message, maxRetries = 5, delayMs = 250) {
                 const msg = String(lastErr.message || '').toLowerCase();
                 const transient = msg.includes('context invalidated') ||
                                   msg.includes('the message port closed') ||
-                                  msg.includes('could not establish connection');
+                                  msg.includes('could not establish connection') ||
+                                  msg.includes('receiving end does not exist') ||
+                                  msg.includes('no response received');
                 if (transient && attempt < maxRetries) {
-                    setTimeout(() => trySend(attempt + 1), delayMs);
+                    const delay = Math.min(baseDelayMs * Math.pow(2, attempt - 1), 2000);
+                    setTimeout(() => trySend(attempt + 1), delay);
                 } else {
-                    reject(lastErr);
+                    reject(lastErr || new Error('Unknown messaging error'));
                 }
             });
         };
