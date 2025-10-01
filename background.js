@@ -227,13 +227,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                }, 200);
                                            });
 
-                                           // Prefer modern ChatGPT selectors
-                                           const selectors = [
-                                               'textarea[data-testid="prompt-textarea"]',
-                                               'textarea[placeholder*="Message"]',
-                                               'div[contenteditable="true"]',
-                                               'textarea'
-                                           ];
+                                          // Prefer modern ChatGPT selectors (ProseMirror first)
+                                          const selectors = [
+                                              '#thread-bottom-container .ProseMirror#prompt-textarea',
+                                              '.ProseMirror[contenteditable="true"]',
+                                              'div[contenteditable="true"]',
+                                              'textarea[data-testid="prompt-textarea"]',
+                                              'textarea[placeholder*="Ask" i]',
+                                              'textarea[placeholder*="Message" i]',
+                                              'textarea'
+                                          ];
                                            const inputSelector = selectors.join(', ');
                                            let inputEl;
                                            try {
@@ -276,12 +279,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       if ((el.value || '').length >= Math.min(text.length, 50)) return true;
                                                   }
                                               } catch (_) {}
-                                              // Strategy 3: contentEditable
+                                              // Strategy 3: contentEditable (ProseMirror)
                                               try {
                                                   if (el.isContentEditable) {
                                                       el.focus();
-                                                      document.execCommand('selectAll', false, null);
-                                                      document.execCommand('insertText', false, text);
+                                                      const sel = window.getSelection();
+                                                      const range = document.createRange();
+                                                      range.selectNodeContents(el);
+                                                      range.collapse(false); // move caret to end
+                                                      sel.removeAllRanges();
+                                                      sel.addRange(range);
+                                                      const ok = document.execCommand('insertText', false, text);
+                                                      if (!ok) {
+                                                          // Fallback: set textContent (last resort)
+                                                          el.textContent = text;
+                                                      }
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
                                                       await sleep(100);
                                                       return true;
