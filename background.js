@@ -391,6 +391,15 @@ async function injectContextToChatGPT(tabId, context) {
                    return;
                }
                
+               // Check if we have permission to access this tab
+               try {
+                   await chrome.scripting.getRegisteredContentScripts();
+                   console.log('Scripting API is available');
+               } catch (permError) {
+                   console.error('No permission to access ChatGPT tab:', permError);
+                   throw new Error('Extension needs to be reloaded to access ChatGPT. Please reload the extension in chrome://extensions/');
+               }
+               
                // Create a prompt for ChatGPT
                const prompt = `Please help me write a response based on this context:\n\n${context}\n\nPlease provide a helpful, relevant response that I can use.`;
                
