@@ -314,6 +314,70 @@ function clearContext() {
     });
 }
 
+// AI Generate - Send context to ChatGPT
+function aiGenerate() {
+    console.log('Starting AI generation...');
+    
+    // Get current context
+    chrome.runtime.sendMessage({ 
+        action: 'getContext' 
+    }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error getting context for AI generation:', chrome.runtime.lastError);
+            showStatusMessage('Error: Could not get context for AI generation', true);
+            return;
+        }
+        
+        const context = response && response.context;
+        if (!context) {
+            showStatusMessage('No context available for AI generation', true);
+            return;
+        }
+        
+        // Generate context summary for ChatGPT
+        const contextSummary = generateContextSummary(context);
+        
+        // Send to background script to open ChatGPT
+        chrome.runtime.sendMessage({ 
+            action: 'openChatGPT', 
+            context: contextSummary 
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.error('Error opening ChatGPT:', chrome.runtime.lastError);
+                showStatusMessage('Error: Could not open ChatGPT', true);
+            } else {
+                console.log('ChatGPT opened successfully');
+                showStatusMessage('ChatGPT opened! Context sent. Waiting for AI response...', false);
+            }
+        });
+    });
+}
+
+// Listen for AI response from ChatGPT
+function listenForAIResponse() {
+    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+        if (request.action === 'aiResponse') {
+            console.log('Received AI response:', request.response);
+            
+            // Add AI response to text field
+            const textarea = document.getElementById('custom-text');
+            if (textarea) {
+                const currentText = textarea.value.trim();
+                const aiResponse = request.response;
+                const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${aiResponse}` : aiResponse;
+                textarea.value = newText;
+                
+                // Save the updated text
+                saveText();
+                
+                showStatusMessage('AI response received and added to text field!', false);
+            } else {
+                showStatusMessage('Error: Could not find text field', true);
+            }
+        }
+    });
+}
+
 // Load saved text
 function loadSavedText() {
     console.log('Loading saved text...');
@@ -366,28 +430,36 @@ function init() {
         clearButton.addEventListener('click', clearText);
     }
     
-    // Set up context button listeners
-    const clearContextButton = document.getElementById('clear-context');
-    if (clearContextButton) {
-        clearContextButton.addEventListener('click', clearContext);
-    }
+           // Set up context button listeners
+           const clearContextButton = document.getElementById('clear-context');
+           if (clearContextButton) {
+               clearContextButton.addEventListener('click', clearContext);
+           }
+           
+           const summarizeContextButton = document.getElementById('summarize-context');
+           if (summarizeContextButton) {
+               summarizeContextButton.addEventListener('click', summarizeContext);
+           }
+           
+           const aiGenerateButton = document.getElementById('ai-generate');
+           if (aiGenerateButton) {
+               aiGenerateButton.addEventListener('click', aiGenerate);
+           }
     
-    const summarizeContextButton = document.getElementById('summarize-context');
-    if (summarizeContextButton) {
-        summarizeContextButton.addEventListener('click', summarizeContext);
-    }
-    
-    // Load saved text
-    loadSavedText();
-    
-    // Load context
-    loadContext();
-    
-    // Start time updates
-    updateTime();
-    setInterval(updateTime, 1000);
-    
-    console.log('Side panel initialized');
+           // Load saved text
+           loadSavedText();
+           
+           // Load context
+           loadContext();
+           
+           // Start AI response listener
+           listenForAIResponse();
+           
+           // Start time updates
+           updateTime();
+           setInterval(updateTime, 1000);
+           
+           console.log('Side panel initialized');
 }
 
 // Initialize when DOM is ready
