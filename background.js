@@ -198,6 +198,31 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                        const [popupTab] = await new Promise(resolve => {
                            chrome.tabs.query({ windowId: popupWindowId }, tabs => resolve(tabs));
                        });
+                       
+                       console.log('Popup tab created:', popupTab.id);
+
+                       // Wait for page to fully load
+                       await new Promise((resolve) => {
+                           const checkReady = () => {
+                               chrome.tabs.get(popupTab.id, (tab) => {
+                                   if (chrome.runtime.lastError || !tab) {
+                                       console.log('Tab closed or error:', chrome.runtime.lastError);
+                                       resolve();
+                                       return;
+                                   }
+                                   console.log('Tab status:', tab.status, 'URL:', tab.url);
+                                   if (tab.status === 'complete') {
+                                       console.log('Page loaded, waiting 2s for React hydration...');
+                                       setTimeout(resolve, 2000); // Wait for React to fully render
+                                   } else {
+                                       setTimeout(checkReady, 500);
+                                   }
+                               });
+                           };
+                           checkReady();
+                       });
+
+                       console.log('Ready to inject automation script');
 
                        // Inject automation script after page loads
                        const systemPrompt = 'Summarize the following context and draft a reply. Give 1 reply.';
@@ -206,7 +231,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                        // Helper to execute function in page
                        const injectAutomation = async () => {
                            try {
-                               await chrome.scripting.executeScript({
+                               console.log('Injecting automation script into tab:', popupTab.id);
+                               const result = await chrome.scripting.executeScript({
                                    target: { tabId: popupTab.id },
                                    world: 'MAIN',
                                    func: (payload) => {
@@ -399,8 +425,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                    },
                                    args: [contextPayload]
                                });
+                               console.log('Script injection result:', result);
+                               if (result && result[0] && result[0].result) {
+                                   console.log('Injection successful');
+                               }
                            } catch (e) {
-                               console.error('Injection failed', e);
+                               console.error('Injection failed:', e);
+                               sendResponse({ success: false, error: 'Script injection failed: ' + e.message });
                            }
                        };
 
