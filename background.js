@@ -199,22 +199,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                            chrome.tabs.query({ windowId: popupWindowId }, tabs => resolve(tabs));
                        });
 
-                       // Wait for page to fully load
-                       await new Promise((resolve) => {
-                           const checkLoading = () => {
-                               chrome.tabs.get(popupTab.id, (tab) => {
-                                   if (tab.status === 'complete') {
-                                       resolve();
-                                   } else {
-                                       setTimeout(checkLoading, 200);
-                                   }
-                               });
-                           };
-                           checkLoading();
-                       });
-
-                       console.log('ChatGPT page loaded, injecting automation...');
-
                        // Inject automation script after page loads
                        const systemPrompt = 'Summarize the following context and draft a reply. Give 1 reply.';
                        const contextPayload = { systemPrompt, context };
@@ -253,107 +237,26 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                               'textarea[placeholder*="Message" i]',
                                               'textarea'
                                           ];
-                                          const inputSelector = selectors.join(', ');
-                                          let inputEl;
-                                          try {
-                                              inputEl = await waitFor(inputSelector, 15000);
-                                              console.log('Found input element:', inputEl);
-                                              console.log('Element classes:', inputEl.className);
-                                              console.log('Element id:', inputEl.id);
-                                              console.log('Is contentEditable:', inputEl.isContentEditable);
-                                          } catch (e) {
-                                              console.error('Input element not found:', e);
-                                              window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
-                                              return;
-                                          }
+                                           const inputSelector = selectors.join(', ');
+                                           let inputEl;
+                                           try {
+                                               inputEl = await waitFor(inputSelector, 15000);
+                                           } catch (e) {
+                                               window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
+                                               return;
+                                           }
 
-                                          // Build prompt from scraped context fields (not raw JSON)
-                                          const ctx = payload.context || {};
-                                          const parts = [];
-                                          parts.push(String(payload.systemPrompt || ''));
-                                          if (ctx.pageInfo) {
-                                              const t = ctx.pageInfo.title ? `Title: ${ctx.pageInfo.title}` : '';
-                                              const u = ctx.pageInfo.url ? `URL: ${ctx.pageInfo.url}` : '';
-                                              const d = ctx.pageInfo.domain ? `Domain: ${ctx.pageInfo.domain}` : '';
-                                              const meta = [t,u,d].filter(Boolean).join(' | ');
-                                              if (meta) parts.push(meta);
-                                          }
-                                          if (ctx.textboxInfo && ctx.textboxInfo.placeholder) {
-                                              parts.push(`Textbox: ${ctx.textboxInfo.placeholder}`);
-                                          }
-                                          if (ctx.textboxContext) {
-                                              parts.push(`Nearby context:\n${ctx.textboxContext}`);
-                                          }
-                                          if (ctx.conversation) {
-                                              // Trim very long conversations
-                                              const conv = String(ctx.conversation).slice(0, 6000);
-                                              parts.push(`Conversation:\n${conv}`);
-                                          }
-                                          const compose = parts.filter(Boolean).join('\n\n');
+                                          const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
 
                                           const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
                                           // Multi-strategy setter for React-controlled inputs
                                           const setValueRobust = async (el, text) => {
                                               if (!el) return false;
-                                              console.log('Setting text:', text.substring(0, 100) + '...');
                                               el.focus();
-                                              
-                                              // Strategy 1: ProseMirror contentEditable (primary)
-                                              try {
-                                                  if (el.isContentEditable && el.classList.contains('ProseMirror')) {
-                                                      console.log('Using ProseMirror strategy');
-                                                      el.focus();
-                                                      
-                                                      // Clear existing content first
-                                                      el.innerHTML = '';
-                                                      
-                                                      // Create paragraph with text
-                                                      const p = document.createElement('p');
-                                                      p.textContent = text;
-                                                      el.appendChild(p);
-                                                      
-                                                      // Set cursor at end
-                                                      const range = document.createRange();
-                                                      const sel = window.getSelection();
-                                                      range.setStartAfter(p);
-                                                      range.collapse(true);
-                                                      sel.removeAllRanges();
-                                                      sel.addRange(range);
-                                                      
-                                                      // Trigger events
-                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-                                                      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                                                      
-                                                      await sleep(200);
-                                                      console.log('ProseMirror text set:', el.textContent.substring(0, 100));
-                                                      console.log('Full text length:', el.textContent.length);
-                                                      return true;
-                                                  }
-                                              } catch (e) {
-                                                  console.error('ProseMirror strategy failed:', e);
-                                              }
-                                              
-                                              // Strategy 1.5: ProseMirror with direct textContent
-                                              try {
-                                                  if (el.isContentEditable && el.id === 'prompt-textarea') {
-                                                      console.log('Using ProseMirror direct textContent strategy');
-                                                      el.focus();
-                                                      el.textContent = text;
-                                                      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-                                                      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                                                      await sleep(200);
-                                                      console.log('Direct textContent set:', el.textContent.substring(0, 100));
-                                                      return true;
-                                                  }
-                                              } catch (e) {
-                                                  console.error('Direct textContent strategy failed:', e);
-                                              }
-                                              
-                                              // Strategy 2: Native value setter + input/change (React)
+                                              // Strategy 1: Native value setter + input/change (React)
                                               try {
                                                   if ('value' in el) {
-                                                      console.log('Using value setter strategy');
                                                       const proto = Object.getPrototypeOf(el);
                                                       const desc = Object.getOwnPropertyDescriptor(proto, 'value');
                                                       if (desc && typeof desc.set === 'function') {
@@ -367,32 +270,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       if ((el.value || '').length >= Math.min(text.length, 50)) return true;
                                                   }
                                               } catch (_) {}
-                                              
-                                              // Strategy 3: setRangeText
+                                              // Strategy 2: setRangeText
                                               try {
                                                   if (typeof el.setRangeText === 'function') {
-                                                      console.log('Using setRangeText strategy');
                                                       el.setRangeText(text, 0, (el.value || '').length, 'end');
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
                                                       await sleep(100);
                                                       if ((el.value || '').length >= Math.min(text.length, 50)) return true;
                                                   }
                                               } catch (_) {}
-                                              
-                                              // Strategy 4: contentEditable with execCommand
+                                              // Strategy 3: contentEditable (ProseMirror)
                                               try {
                                                   if (el.isContentEditable) {
-                                                      console.log('Using contentEditable execCommand strategy');
                                                       el.focus();
                                                       const sel = window.getSelection();
                                                       const range = document.createRange();
                                                       range.selectNodeContents(el);
-                                                      range.collapse(false);
+                                                      range.collapse(false); // move caret to end
                                                       sel.removeAllRanges();
                                                       sel.addRange(range);
-                                                      
                                                       const ok = document.execCommand('insertText', false, text);
                                                       if (!ok) {
+                                                          // Fallback: set textContent (last resort)
                                                           el.textContent = text;
                                                       }
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
@@ -400,10 +299,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       return true;
                                                   }
                                               } catch (_) {}
-                                              
-                                              // Strategy 5: character-by-character fallback
+                                              // Strategy 4: character-by-character fallback
                                               try {
-                                                  console.log('Using character-by-character strategy');
                                                   el.focus();
                                                   const str = String(text).slice(0, 8000);
                                                   for (let i = 0; i < str.length; i++) {
