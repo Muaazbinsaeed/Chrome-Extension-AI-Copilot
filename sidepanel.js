@@ -39,7 +39,7 @@ function saveText() {
     }, (response) => {
         if (chrome.runtime.lastError) {
             console.error('Error sending message to background:', chrome.runtime.lastError);
-            showMessage('Error: Could not save text!');
+            showMessage('Error: Could not communicate with background script!');
         } else if (response && response.success) {
             console.log('Text saved successfully:', text);
             showMessage('Text saved successfully!');
@@ -48,7 +48,8 @@ function saveText() {
             notifyContentScripts(text);
         } else {
             console.error('Error saving text:', response);
-            showMessage('Error saving text!');
+            const errorMsg = response && response.error ? response.error : 'Unknown error';
+            showMessage(`Error saving text: ${errorMsg}`);
         }
     });
 }

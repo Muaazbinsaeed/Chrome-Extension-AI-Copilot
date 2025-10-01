@@ -3,16 +3,29 @@ console.log('Simple side panel extension loaded');
 
 // Wait for storage API to be available
 let storageReady = false;
+let storageRetryCount = 0;
+const maxRetries = 50; // 5 seconds max
+
 const checkStorageReady = () => {
     if (typeof chrome.storage !== 'undefined' && chrome.storage.local) {
         storageReady = true;
         console.log('Storage API is ready');
-    } else {
-        console.log('Storage API not ready, retrying...');
+    } else if (storageRetryCount < maxRetries) {
+        storageRetryCount++;
+        console.log(`Storage API not ready, retrying... (${storageRetryCount}/${maxRetries})`);
         setTimeout(checkStorageReady, 100);
+    } else {
+        console.error('Storage API failed to initialize after maximum retries');
+        // Continue without storage - use in-memory fallback
+        storageReady = false;
     }
 };
 checkStorageReady();
+
+// In-memory storage fallback
+let memoryStorage = {
+    insertText: 'Hello from the extension!'
+};
 
 // Handle extension installation
 chrome.runtime.onInstalled.addListener((details) => {
@@ -39,47 +52,53 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     
     if (request.action === 'getInsertText') {
-        console.log('Getting insert text from storage');
+        console.log('Getting insert text');
         
-        // Check if storage API is available
-        if (!storageReady || typeof chrome.storage === 'undefined' || !chrome.storage.local) {
-            console.error('Chrome storage API not available or not ready');
-            sendResponse({ text: 'Hello from the extension!' });
-            return true;
+        // Try storage first, fallback to memory
+        if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+            chrome.storage.local.get(['insertText'], (result) => {
+                if (chrome.runtime.lastError) {
+                    console.error('Error getting text from storage:', chrome.runtime.lastError);
+                    console.log('Falling back to memory storage');
+                    sendResponse({ text: memoryStorage.insertText });
+                } else {
+                    const text = result.insertText || 'Hello from the extension!';
+                    console.log('Retrieved text from storage:', text);
+                    // Update memory storage as backup
+                    memoryStorage.insertText = text;
+                    sendResponse({ text: text });
+                }
+            });
+        } else {
+            console.log('Using memory storage fallback');
+            sendResponse({ text: memoryStorage.insertText });
         }
-        
-        chrome.storage.local.get(['insertText'], (result) => {
-            if (chrome.runtime.lastError) {
-                console.error('Error getting text from storage:', chrome.runtime.lastError);
-                sendResponse({ text: 'Hello from the extension!' });
-            } else {
-                const text = result.insertText || 'Hello from the extension!';
-                console.log('Retrieved text from storage:', text);
-                sendResponse({ text: text });
-            }
-        });
         return true; // Keep message channel open for async response
     }
     
     if (request.action === 'saveInsertText') {
         console.log('Saving insert text:', request.text);
         
-        // Check if storage API is available
-        if (!storageReady || typeof chrome.storage === 'undefined' || !chrome.storage.local) {
-            console.error('Chrome storage API not available or not ready');
-            sendResponse({ success: false, error: 'Storage API not available' });
-            return true;
-        }
+        // Always update memory storage
+        memoryStorage.insertText = request.text;
+        console.log('Text saved to memory storage:', request.text);
         
-        chrome.storage.local.set({ insertText: request.text }, () => {
-            if (chrome.runtime.lastError) {
-                console.error('Error saving text:', chrome.runtime.lastError);
-                sendResponse({ success: false, error: chrome.runtime.lastError.message });
-            } else {
-                console.log('Text saved successfully:', request.text);
+        // Try to save to persistent storage if available
+        if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+            chrome.storage.local.set({ insertText: request.text }, () => {
+                if (chrome.runtime.lastError) {
+                    console.error('Error saving to persistent storage:', chrome.runtime.lastError);
+                    console.log('Text saved to memory storage only');
+                } else {
+                    console.log('Text saved to persistent storage successfully');
+                }
+                // Always return success since memory storage worked
                 sendResponse({ success: true });
-            }
-        });
+            });
+        } else {
+            console.log('Using memory storage only (persistent storage not available)');
+            sendResponse({ success: true });
+        }
         return true; // Keep message channel open for async response
     }
     
