@@ -289,9 +289,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                       range.collapse(false); // move caret to end
                                                       sel.removeAllRanges();
                                                       sel.addRange(range);
-                                                      const ok = document.execCommand('insertText', false, text);
+                                                      // Try paste event first (preferred by ProseMirror)
+                                                      let ok = false;
+                                                      try {
+                                                          const dt = new DataTransfer();
+                                                          dt.setData('text/plain', text);
+                                                          const pasteEvt = new ClipboardEvent('paste', { bubbles: true, clipboardData: dt });
+                                                          ok = el.dispatchEvent(pasteEvt);
+                                                      } catch (_) {}
                                                       if (!ok) {
-                                                          // Fallback: set textContent (last resort)
+                                                          // Try beforeinput with insertFromPaste
+                                                          try {
+                                                              const bi = new InputEvent('beforeinput', { bubbles: true, inputType: 'insertFromPaste', data: text });
+                                                              ok = el.dispatchEvent(bi);
+                                                          } catch (_) {}
+                                                      }
+                                                      if (!ok) {
+                                                          // Fallback execCommand
+                                                          ok = document.execCommand('insertText', false, text);
+                                                      }
+                                                      if (!ok && !el.textContent) {
+                                                          // Last resort
                                                           el.textContent = text;
                                                       }
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
