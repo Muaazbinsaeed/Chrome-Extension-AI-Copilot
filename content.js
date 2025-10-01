@@ -253,23 +253,49 @@ function addContextToSidebar(textbox) {
         // Scrape context
         const context = scrapeConversationContext(textbox);
         
-        // Send context to background script
-        chrome.runtime.sendMessage({ 
-            action: 'addContext', 
-            context: context 
-        }, (response) => {
-            if (chrome.runtime.lastError) {
-                console.error('Error sending context to background:', chrome.runtime.lastError);
-            } else {
+        // Send context to background script with retry handling
+        sendMessageWithRetry({ action: 'addContext', context }, 3, 200)
+            .then(() => {
                 console.log('Context sent to background successfully');
                 // Open side panel to show the context
                 openSidePanel();
-            }
-        });
+            })
+            .catch((err) => {
+                console.error('Failed to send context after retries:', err);
+            });
         
     } catch (error) {
         console.error('Error scraping context:', error);
     }
+}
+
+// Helper: robust runtime messaging with retries for transient errors
+function sendMessageWithRetry(message, maxRetries = 3, delayMs = 200) {
+    return new Promise((resolve, reject) => {
+        const trySend = (attempt) => {
+            if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
+                reject(new Error('Chrome runtime not available'));
+                return;
+            }
+            chrome.runtime.sendMessage(message, (response) => {
+                const lastErr = chrome.runtime.lastError;
+                if (!lastErr) {
+                    resolve(response);
+                    return;
+                }
+                const msg = String(lastErr.message || '').toLowerCase();
+                const transient = msg.includes('context invalidated') ||
+                                  msg.includes('the message port closed') ||
+                                  msg.includes('could not establish connection');
+                if (transient && attempt < maxRetries) {
+                    setTimeout(() => trySend(attempt + 1), delayMs);
+                } else {
+                    reject(lastErr);
+                }
+            });
+        };
+        trySend(1);
+    });
 }
 
 // Function to insert text into field
