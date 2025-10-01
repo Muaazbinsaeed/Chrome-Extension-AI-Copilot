@@ -267,13 +267,24 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                            }
 
                                           const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
+                                          
+                                          console.log('=== ChatGPT Automation Start ===');
+                                          console.log('Input element found:', inputEl);
+                                          console.log('Element type:', inputEl.tagName, inputEl.id, inputEl.className);
+                                          console.log('Is contentEditable:', inputEl.isContentEditable);
+                                          console.log('Text to insert (first 200 chars):', compose.substring(0, 200));
 
                                           const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
                                           // Multi-strategy setter for React-controlled inputs
                                           const setValueRobust = async (el, text) => {
-                                              if (!el) return false;
+                                              if (!el) {
+                                                  console.error('No element provided to setValueRobust');
+                                                  return false;
+                                              }
+                                              console.log('Attempting to set text, length:', text.length);
                                               el.focus();
+                                              await sleep(200);
                                               // Strategy 1: Native value setter + input/change (React)
                                               try {
                                                   if ('value' in el) {
@@ -302,23 +313,41 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                               // Strategy 3: contentEditable (ProseMirror)
                                               try {
                                                   if (el.isContentEditable) {
+                                                      console.log('Using contentEditable strategy (ProseMirror)');
                                                       el.focus();
+                                                      await sleep(100);
+                                                      
+                                                      // Clear existing content
                                                       const sel = window.getSelection();
                                                       const range = document.createRange();
                                                       range.selectNodeContents(el);
-                                                      range.collapse(false); // move caret to end
                                                       sel.removeAllRanges();
                                                       sel.addRange(range);
+                                                      
+                                                      // Try execCommand insertText
                                                       const ok = document.execCommand('insertText', false, text);
-                                                      if (!ok) {
-                                                          // Fallback: set textContent (last resort)
-                                                          el.textContent = text;
+                                                      console.log('execCommand insertText result:', ok);
+                                                      
+                                                      if (!ok || !el.textContent || el.textContent.length < 10) {
+                                                          // Fallback: direct DOM manipulation for ProseMirror
+                                                          console.log('execCommand failed, using DOM manipulation');
+                                                          el.innerHTML = '';
+                                                          const p = document.createElement('p');
+                                                          p.textContent = text;
+                                                          el.appendChild(p);
                                                       }
+                                                      
                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-                                                      await sleep(100);
+                                                      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                                                      await sleep(200);
+                                                      
+                                                      console.log('Text set, current content length:', el.textContent.length);
+                                                      console.log('First 100 chars:', el.textContent.substring(0, 100));
                                                       return true;
                                                   }
-                                              } catch (_) {}
+                                              } catch (e) {
+                                                  console.error('contentEditable strategy error:', e);
+                                              }
                                               // Strategy 4: character-by-character fallback
                                               try {
                                                   el.focus();
@@ -336,8 +365,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                               return false;
                                           };
 
-                                          await setValueRobust(inputEl, compose);
-                                          await sleep(150);
+                                          const inserted = await setValueRobust(inputEl, compose);
+                                          console.log('Text insertion result:', inserted);
+                                          await sleep(500);
+                                          
+                                          // Verify text was inserted
+                                          const currentText = inputEl.textContent || inputEl.value || '';
+                                          console.log('Final text verification, length:', currentText.length);
+                                          if (currentText.length < 10) {
+                                              console.error('Text insertion may have failed, current length:', currentText.length);
+                                          }
                                            // Prefer clicking the send button if present, else press Enter
                                            const trySend = async () => {
                                               const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i], button:has(svg[aria-label*="Send" i])');
