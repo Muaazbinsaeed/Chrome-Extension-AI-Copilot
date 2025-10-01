@@ -246,7 +246,29 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                                                return;
                                            }
 
-                                          const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
+                                          // Build prompt from scraped context fields (not raw JSON)
+                                          const ctx = payload.context || {};
+                                          const parts = [];
+                                          parts.push(String(payload.systemPrompt || ''));
+                                          if (ctx.pageInfo) {
+                                              const t = ctx.pageInfo.title ? `Title: ${ctx.pageInfo.title}` : '';
+                                              const u = ctx.pageInfo.url ? `URL: ${ctx.pageInfo.url}` : '';
+                                              const d = ctx.pageInfo.domain ? `Domain: ${ctx.pageInfo.domain}` : '';
+                                              const meta = [t,u,d].filter(Boolean).join(' | ');
+                                              if (meta) parts.push(meta);
+                                          }
+                                          if (ctx.textboxInfo && ctx.textboxInfo.placeholder) {
+                                              parts.push(`Textbox: ${ctx.textboxInfo.placeholder}`);
+                                          }
+                                          if (ctx.textboxContext) {
+                                              parts.push(`Nearby context:\n${ctx.textboxContext}`);
+                                          }
+                                          if (ctx.conversation) {
+                                              // Trim very long conversations
+                                              const conv = String(ctx.conversation).slice(0, 6000);
+                                              parts.push(`Conversation:\n${conv}`);
+                                          }
+                                          const compose = parts.filter(Boolean).join('\n\n');
 
                                           const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
