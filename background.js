@@ -24,6 +24,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         });
         return true; // Keep message channel open for async response
     }
+    
+    if (request.action === 'getInsertText') {
+        console.log('Getting insert text from storage');
+        chrome.storage.local.get(['insertText'], (result) => {
+            if (chrome.runtime.lastError) {
+                console.error('Error getting text from storage:', chrome.runtime.lastError);
+                sendResponse({ text: 'Hello from the extension!' });
+            } else {
+                const text = result.insertText || 'Hello from the extension!';
+                console.log('Retrieved text from storage:', text);
+                sendResponse({ text: text });
+            }
+        });
+        return true; // Keep message channel open for async response
+    }
 });
 
 // Function to open side panel

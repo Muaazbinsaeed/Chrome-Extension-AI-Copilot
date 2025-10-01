@@ -97,51 +97,62 @@ function openSidePanel() {
 function insertTextToField(textbox) {
     console.log('Insert text button clicked for textbox:', textbox);
     
-    // Get stored text from Chrome storage
-    chrome.storage.local.get(['insertText'], (result) => {
-        const textToInsert = result.insertText || 'Hello from the extension!';
-        console.log('Text to insert:', textToInsert);
-        
-        try {
-            // Focus the textbox
-            textbox.focus();
-            console.log('Textbox focused');
-            
-            // Insert text at cursor position or replace selection
-            const start = textbox.selectionStart || 0;
-            const end = textbox.selectionEnd || 0;
-            const value = textbox.value || '';
-            
-            console.log('Selection start:', start, 'end:', end, 'value length:', value.length);
-            
-            // Insert text at cursor position
-            const newValue = value.substring(0, start) + textToInsert + value.substring(end);
-            textbox.value = newValue;
-            console.log('New value set:', newValue);
-            
-            // Set cursor position after inserted text
-            const newCursorPos = start + textToInsert.length;
-            textbox.setSelectionRange(newCursorPos, newCursorPos);
-            console.log('Cursor set to position:', newCursorPos);
-            
-            // Trigger input event to notify the page
-            const inputEvent = new Event('input', { bubbles: true, cancelable: true });
-            const changeEvent = new Event('change', { bubbles: true, cancelable: true });
-            
-            textbox.dispatchEvent(inputEvent);
-            textbox.dispatchEvent(changeEvent);
-            
-            // Also trigger keyup event for better compatibility
-            const keyupEvent = new Event('keyup', { bubbles: true, cancelable: true });
-            textbox.dispatchEvent(keyupEvent);
-            
-            console.log('Events dispatched successfully');
-            console.log('Text inserted successfully:', textToInsert);
-            
-        } catch (error) {
-            console.error('Error inserting text:', error);
+    // Request text from background script
+    chrome.runtime.sendMessage({ action: 'getInsertText' }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error getting text from background:', chrome.runtime.lastError);
+            // Use default text as fallback
+            insertTextDirectly(textbox, 'Hello from the extension!');
+            return;
         }
+        
+        const textToInsert = response.text || 'Hello from the extension!';
+        console.log('Text to insert:', textToInsert);
+        insertTextDirectly(textbox, textToInsert);
     });
+}
+
+// Function to actually insert the text
+function insertTextDirectly(textbox, textToInsert) {
+    try {
+        // Focus the textbox
+        textbox.focus();
+        console.log('Textbox focused');
+        
+        // Insert text at cursor position or replace selection
+        const start = textbox.selectionStart || 0;
+        const end = textbox.selectionEnd || 0;
+        const value = textbox.value || '';
+        
+        console.log('Selection start:', start, 'end:', end, 'value length:', value.length);
+        
+        // Insert text at cursor position
+        const newValue = value.substring(0, start) + textToInsert + value.substring(end);
+        textbox.value = newValue;
+        console.log('New value set:', newValue);
+        
+        // Set cursor position after inserted text
+        const newCursorPos = start + textToInsert.length;
+        textbox.setSelectionRange(newCursorPos, newCursorPos);
+        console.log('Cursor set to position:', newCursorPos);
+        
+        // Trigger input event to notify the page
+        const inputEvent = new Event('input', { bubbles: true, cancelable: true });
+        const changeEvent = new Event('change', { bubbles: true, cancelable: true });
+        
+        textbox.dispatchEvent(inputEvent);
+        textbox.dispatchEvent(changeEvent);
+        
+        // Also trigger keyup event for better compatibility
+        const keyupEvent = new Event('keyup', { bubbles: true, cancelable: true });
+        textbox.dispatchEvent(keyupEvent);
+        
+        console.log('Events dispatched successfully');
+        console.log('Text inserted successfully:', textToInsert);
+        
+    } catch (error) {
+        console.error('Error inserting text:', error);
+    }
 }
 
 // Function to detect and process textboxes
