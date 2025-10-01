@@ -118,14 +118,14 @@ function addButtonToTextbox(textbox) {
 
 // Function to open side panel
 function openSidePanel() {
-    // Send message to background script to open side panel
-    chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('Error opening side panel:', chrome.runtime.lastError);
-        } else {
+    // Open side panel with retry to handle transient background reloads
+    sendMessageWithRetry({ action: 'openSidePanel' }, 5, 250)
+        .then(() => {
             console.log('Side panel opened');
-        }
-    });
+        })
+        .catch((err) => {
+            console.error('Failed to open side panel after retries:', err);
+        });
 }
 
 // Function to redact sensitive data
@@ -270,7 +270,7 @@ function addContextToSidebar(textbox) {
 }
 
 // Helper: robust runtime messaging with retries for transient errors
-function sendMessageWithRetry(message, maxRetries = 3, delayMs = 200) {
+function sendMessageWithRetry(message, maxRetries = 5, delayMs = 250) {
     return new Promise((resolve, reject) => {
         const trySend = (attempt) => {
             if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
