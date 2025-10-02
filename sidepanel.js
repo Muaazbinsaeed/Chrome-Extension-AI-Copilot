@@ -467,6 +467,9 @@ function generateContextSummary(context) {
            const prompt = aiPromptTextarea.value.trim();
            console.log('Saving AI prompt:', prompt);
            
+           // Show saving status
+           showPromptStatus('Saving prompt...', 'info');
+           
            // Save to storage
            chrome.runtime.sendMessage({ 
                action: 'saveAIPrompt', 
@@ -474,22 +477,58 @@ function generateContextSummary(context) {
            }, (response) => {
                if (chrome.runtime.lastError) {
                    console.error('Error saving AI prompt:', chrome.runtime.lastError);
-                   showStatusMessage('Error: Could not save AI prompt', true);
+                   showPromptStatus('Error: Could not save AI prompt', 'error');
                } else if (response && response.success) {
                    console.log('AI prompt saved successfully');
-                   showStatusMessage('AI prompt saved successfully!', false);
+                   showPromptStatus('✅ AI prompt saved successfully!', 'success');
                } else {
                    console.error('Error saving AI prompt:', response);
-                   showStatusMessage('Error: Could not save AI prompt', true);
+                   showPromptStatus('Error: Could not save AI prompt', 'error');
                }
            });
+       }
+
+       // Show prompt status message
+       function showPromptStatus(message, type = 'info') {
+           const statusDiv = document.getElementById('prompt-status');
+           if (!statusDiv) return;
+           
+           statusDiv.textContent = message;
+           statusDiv.style.display = 'block';
+           
+           // Set colors based on type
+           switch (type) {
+               case 'success':
+                   statusDiv.style.backgroundColor = '#e8f5e8';
+                   statusDiv.style.color = '#2e7d32';
+                   statusDiv.style.border = '1px solid #c8e6c9';
+                   break;
+               case 'error':
+                   statusDiv.style.backgroundColor = '#ffebee';
+                   statusDiv.style.color = '#c62828';
+                   statusDiv.style.border = '1px solid #ffcdd2';
+                   break;
+               case 'info':
+               default:
+                   statusDiv.style.backgroundColor = '#e3f2fd';
+                   statusDiv.style.color = '#1976d2';
+                   statusDiv.style.border = '1px solid #bbdefb';
+                   break;
+           }
+           
+           // Auto-hide after 3 seconds for success/info messages
+           if (type === 'success' || type === 'info') {
+               setTimeout(() => {
+                   statusDiv.style.display = 'none';
+               }, 3000);
+           }
        }
 
        function resetAIPrompt() {
            const aiPromptTextarea = document.getElementById('ai-prompt');
            if (aiPromptTextarea) {
                aiPromptTextarea.value = DEFAULT_AI_PROMPT;
-               showStatusMessage('AI prompt reset to default', false);
+               showPromptStatus('🔄 AI prompt reset to default', 'info');
            }
        }
 
@@ -502,7 +541,7 @@ function generateContextSummary(context) {
            
            const prompt = aiPromptTextarea.value.trim();
            if (!prompt) {
-               showStatusMessage('Please enter a prompt to preview', true);
+               showPromptStatus('Please enter a prompt to preview', 'error');
                return;
            }
            
@@ -518,7 +557,7 @@ function generateContextSummary(context) {
                
                const context = response && response.context;
                if (!context) {
-                   showStatusMessage('No context available for preview. Please scrape context first.', true);
+                   showPromptStatus('No context available for preview. Please scrape context first.', 'error');
                    return;
                }
                
@@ -553,7 +592,7 @@ function generateContextSummary(context) {
                `);
                previewWindow.document.close();
                
-               showStatusMessage('Preview opened in new window', false);
+               showPromptStatus('👁️ Preview opened in new window', 'success');
            });
        }
 
