@@ -305,6 +305,7 @@ async function waitForResponse() {
         let checkCount = 0;
         let lastResponseLength = 0;
         let stableCount = 0;
+        let lastResponseTime = 0;
         const maxChecks = CONFIG.MAX_WAIT_TIME / CONFIG.CHECK_INTERVAL;
         
         console.log('Starting to wait for ChatGPT response...');
@@ -338,6 +339,7 @@ async function waitForResponse() {
                     } else {
                         stableCount = 0;
                         lastResponseLength = response.length;
+                        lastResponseTime = Date.now();
                         console.log(`Response length changed: ${response.length} characters`);
                     }
                 } else {
@@ -351,7 +353,15 @@ async function waitForResponse() {
                         console.log('Timeout reached, but we have a response:', responseText);
                         resolve(responseText);
                     } else {
-                        reject(new Error('Timeout waiting for ChatGPT response'));
+                        // Try one more time with a more aggressive search
+                        console.log('Timeout reached, trying aggressive search...');
+                        const aggressiveResponse = findAssistantResponseAggressive();
+                        if (aggressiveResponse) {
+                            console.log('Found response with aggressive search:', aggressiveResponse);
+                            resolve(aggressiveResponse);
+                        } else {
+                            reject(new Error('Timeout waiting for ChatGPT response'));
+                        }
                     }
                     return;
                 }
@@ -369,18 +379,52 @@ async function waitForResponse() {
     });
 }
 
+// Aggressive response search as fallback
+function findAssistantResponseAggressive() {
+    console.log('Performing aggressive response search...');
+    
+    // Look for any text that might be a response
+    const allElements = document.querySelectorAll('*');
+    let bestResponse = null;
+    let bestScore = 0;
+    
+    for (const element of allElements) {
+        const text = element.textContent?.trim();
+        if (text && text.length > 50) {
+            const score = calculateResponseScore(text);
+            if (score > bestScore) {
+                bestScore = score;
+                bestResponse = text;
+            }
+        }
+    }
+    
+    if (bestResponse && bestScore > 0.2) {
+        console.log('Found response with aggressive search, score:', bestScore);
+        return cleanResponse(bestResponse);
+    }
+    
+    return null;
+}
+
 // Find the assistant's response
 function findAssistantResponse() {
     console.log('Looking for assistant response...');
     
-    // Try multiple selectors for assistant response
+    // Try multiple selectors for assistant response, ordered by reliability
     const selectors = [
+        // Most reliable selectors first
+        '[data-message-author-role="assistant"] [data-message-id] .markdown',
+        '[data-message-author-role="assistant"] [data-message-id] .prose',
+        '[data-message-author-role="assistant"] [data-message-id]',
         '[data-message-author-role="assistant"] .markdown',
         '[data-message-author-role="assistant"] .prose',
         '[data-message-author-role="assistant"]',
-        '[data-testid="conversation-turn-3"] .markdown',
-        '[data-testid="conversation-turn-3"] .prose',
-        '[data-testid="conversation-turn-3"]',
+        // Alternative selectors
+        '[data-testid*="conversation-turn"] [data-message-author-role="assistant"]',
+        '[data-testid*="conversation-turn"] .markdown',
+        '[data-testid*="conversation-turn"] .prose',
+        // Generic selectors
         '.markdown.prose',
         '[class*="markdown"]',
         '[class*="prose"]',
@@ -388,6 +432,9 @@ function findAssistantResponse() {
         'div[role="presentation"] .markdown',
         'div[role="presentation"] .prose'
     ];
+    
+    let bestResponse = null;
+    let bestScore = 0;
     
     for (const selector of selectors) {
         const elements = document.querySelectorAll(selector);
@@ -397,38 +444,72 @@ function findAssistantResponse() {
             const text = element.textContent?.trim();
             console.log(`Element text length: ${text?.length || 0}`);
             
-            if (text && text.length > 10) {
-                // Check if this looks like a real response (not just UI elements)
-                if (text.includes('Suggested Reply:') || 
-                    text.includes('Here') || 
-                    text.includes('Based on') ||
-                    text.includes('I can') ||
-                    text.includes('The context') ||
-                    text.length > 50) {
-                    console.log('Found valid response:', text.substring(0, 100) + '...');
-                    return cleanResponse(text);
+            if (text && text.length > 20) {
+                const score = calculateResponseScore(text);
+                console.log(`Response score: ${score} for text: ${text.substring(0, 50)}...`);
+                
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestResponse = text;
+                    console.log('New best response found:', text.substring(0, 100) + '...');
                 }
             }
         }
     }
     
-    // Fallback: look for any text that might be a response
-    const allTextElements = document.querySelectorAll('div, p, span');
-    for (const element of allTextElements) {
-        const text = element.textContent?.trim();
-        if (text && text.length > 50 && 
-            (text.includes('Suggested Reply:') || 
-             text.includes('Here') || 
-             text.includes('Based on') ||
-             text.includes('I can') ||
-             text.includes('The context'))) {
-            console.log('Found fallback response:', text.substring(0, 100) + '...');
-            return cleanResponse(text);
+    if (bestResponse && bestScore > 0.3) {
+        console.log('Best response found with score:', bestScore);
+        return cleanResponse(bestResponse);
+    }
+    
+    console.log('No reliable assistant response found');
+    return null;
+}
+
+// Calculate response quality score
+function calculateResponseScore(text) {
+    let score = 0;
+    
+    // Length bonus (longer responses are usually better)
+    if (text.length > 100) score += 0.2;
+    if (text.length > 300) score += 0.1;
+    
+    // Positive indicators
+    const positiveIndicators = [
+        'suggested reply', 'here', 'based on', 'i can', 'the context',
+        'summary', 'reply', 'response', 'answer', 'suggestion',
+        'according to', 'in this case', 'for this', 'regarding',
+        'thank you', 'you can', 'it seems', 'appears to', 'looks like'
+    ];
+    
+    const lowerText = text.toLowerCase();
+    for (const indicator of positiveIndicators) {
+        if (lowerText.includes(indicator)) {
+            score += 0.1;
         }
     }
     
-    console.log('No assistant response found');
-    return null;
+    // Negative indicators (UI elements, buttons, etc.)
+    const negativeIndicators = [
+        'copy', 'regenerate', 'edit', 'share', 'like', 'dislike',
+        'new chat', 'settings', 'menu', 'button', 'click',
+        'loading', 'please wait', 'error', 'try again'
+    ];
+    
+    for (const indicator of negativeIndicators) {
+        if (lowerText.includes(indicator)) {
+            score -= 0.2;
+        }
+    }
+    
+    // Check for proper sentence structure
+    if (text.includes('.') && text.includes(' ')) score += 0.1;
+    if (text.match(/^[A-Z]/)) score += 0.1; // Starts with capital letter
+    
+    // Penalty for very short responses
+    if (text.length < 30) score -= 0.3;
+    
+    return Math.max(0, Math.min(1, score)); // Clamp between 0 and 1
 }
 
 // Clean up the response text
@@ -442,16 +523,46 @@ function cleanResponse(text) {
         .replace(/^AI\s*:?\s*/i, '')
         .replace(/^Suggested Reply:\s*/i, '') // Remove "Suggested Reply:" prefix
         .replace(/^Reply:\s*/i, '') // Remove "Reply:" prefix
+        .replace(/^Here's a suggested reply:\s*/i, '') // Remove alternative prefix
+        .replace(/^Based on the context, here's a reply:\s*/i, '') // Remove another prefix
         .replace(/\n{3,}/g, '\n\n') // Remove excessive newlines
         .trim();
     
-    // Remove any remaining UI elements but be more careful
-    cleaned = cleaned.replace(/\[Copy\]/g, ''); // Remove [Copy] buttons
-    cleaned = cleaned.replace(/\[Regenerate\]/g, ''); // Remove [Regenerate] buttons
-    cleaned = cleaned.replace(/\[Edit\]/g, ''); // Remove [Edit] buttons
+    // Remove UI elements and buttons more comprehensively
+    const uiElements = [
+        /\[Copy\]/g, /\[Regenerate\]/g, /\[Edit\]/g, /\[Share\]/g,
+        /\[Like\]/g, /\[Dislike\]/g, /\[New Chat\]/g, /\[Settings\]/g,
+        /\[Menu\]/g, /\[Button\]/g, /\[Click\]/g, /\[Loading\]/g,
+        /\[Please wait\]/g, /\[Error\]/g, /\[Try again\]/g,
+        /Copy\s*$/g, /Regenerate\s*$/g, /Edit\s*$/g, /Share\s*$/g
+    ];
+    
+    for (const pattern of uiElements) {
+        cleaned = cleaned.replace(pattern, '');
+    }
+    
+    // Remove common UI text patterns
+    cleaned = cleaned
+        .replace(/Click to copy/g, '')
+        .replace(/Click to regenerate/g, '')
+        .replace(/Click to edit/g, '')
+        .replace(/Click to share/g, '')
+        .replace(/Loading\.\.\./g, '')
+        .replace(/Please wait\.\.\./g, '')
+        .replace(/Error:.*$/g, '')
+        .replace(/Try again.*$/g, '');
     
     // Remove empty lines at the beginning and end
     cleaned = cleaned.replace(/^\s*\n+/, '').replace(/\n+\s*$/, '');
+    
+    // Remove any remaining single character lines (likely UI artifacts)
+    cleaned = cleaned.replace(/^\s*[^\w\s]\s*$/gm, '');
+    
+    // Clean up multiple spaces
+    cleaned = cleaned.replace(/\s{2,}/g, ' ');
+    
+    // Final trim
+    cleaned = cleaned.trim();
     
     console.log('Cleaned response:', cleaned.substring(0, 200) + '...');
     return cleaned;

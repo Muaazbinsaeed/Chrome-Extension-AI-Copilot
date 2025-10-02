@@ -568,6 +568,14 @@ function clearText() {
            console.log('Generating AI response...');
            
            const aiGenerateButton = new SmartButton('ai-generate');
+           
+           // Check if already processing
+           if (aiGenerateButton.button && aiGenerateButton.button.disabled) {
+               console.log('AI generation already in progress');
+               showStatusMessage('AI generation already in progress...', true);
+               return;
+           }
+           
            aiGenerateButton.setLoading('🤖 Generating...');
            
            // Get current context
