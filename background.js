@@ -24,11 +24,12 @@ const checkStorageReady = () => {
 };
 checkStorageReady();
 
-       // In-memory storage fallback
-       let memoryStorage = {
-           insertText: 'Hello from the extension!',
-           scrapedContext: null
-       };
+              // In-memory storage fallback
+              let memoryStorage = {
+                  insertText: 'Hello from the extension!',
+                  scrapedContext: null,
+                  aiPrompt: 'Summarize the following context and draft a reply. Give 1 reply.'
+              };
 
 // Handle extension installation
 chrome.runtime.onInstalled.addListener((details) => {
@@ -177,6 +178,56 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                console.log('Opening ChatGPT with context:', request.context);
                handleOpenChatGPT(request.context, sendResponse);
                return true;
+           }
+           
+           if (request.action === 'saveAIPrompt') {
+               console.log('Saving AI prompt:', request.prompt);
+               
+               // Always update memory storage
+               memoryStorage.aiPrompt = request.prompt;
+               console.log('AI prompt saved to memory storage:', request.prompt);
+               
+               // Try to save to persistent storage if available
+               if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+                   chrome.storage.local.set({ aiPrompt: request.prompt }, () => {
+                       if (chrome.runtime.lastError) {
+                           console.error('Error saving AI prompt to persistent storage:', chrome.runtime.lastError);
+                           console.log('AI prompt saved to memory storage only');
+                       } else {
+                           console.log('AI prompt saved to persistent storage successfully');
+                       }
+                       // Always return success since memory storage worked
+                       sendResponse({ success: true });
+                   });
+               } else {
+                   console.log('Using memory storage only (persistent storage not available)');
+                   sendResponse({ success: true });
+               }
+               return true; // Keep message channel open for async response
+           }
+           
+           if (request.action === 'getAIPrompt') {
+               console.log('Getting AI prompt');
+               // Try storage first, fallback to memory
+               if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
+                   chrome.storage.local.get(['aiPrompt'], (result) => {
+                       if (chrome.runtime.lastError) {
+                           console.error('Error getting AI prompt from storage:', chrome.runtime.lastError);
+                           console.log('Falling back to memory storage');
+                           sendResponse({ prompt: memoryStorage.aiPrompt });
+                       } else {
+                           const prompt = result.aiPrompt || memoryStorage.aiPrompt;
+                           console.log('Retrieved AI prompt from storage:', prompt);
+                           // Update memory storage as backup
+                           memoryStorage.aiPrompt = prompt;
+                           sendResponse({ prompt: prompt });
+                       }
+                   });
+               } else {
+                   console.log('Using memory storage fallback - current AI prompt:', memoryStorage.aiPrompt);
+                   sendResponse({ prompt: memoryStorage.aiPrompt });
+               }
+               return true; // Keep message channel open for async response
            }
 });
 

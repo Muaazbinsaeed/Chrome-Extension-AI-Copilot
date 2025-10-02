@@ -2,6 +2,9 @@
 // Created by: Muaaz Bin Saeed
 console.log('Side panel loaded');
 
+// Default AI prompt
+const DEFAULT_AI_PROMPT = 'Summarize the following context and draft a reply. Give 1 reply.';
+
 // Show message when button is clicked
 function showMessage() {
     const messageDiv = document.getElementById('message');
@@ -278,7 +281,11 @@ function notifyContentScripts(text) {
 
        // Prepare context for AI
        function prepareContextForAI(context) {
-           let contextText = '';
+           // Get the current AI prompt from the textarea
+           const aiPromptTextarea = document.getElementById('ai-prompt');
+           const customPrompt = aiPromptTextarea ? aiPromptTextarea.value.trim() : DEFAULT_AI_PROMPT;
+           
+           let contextText = customPrompt + '\n\n'; // Use user-defined prompt
            
            // Add page information
            if (context.pageInfo) {
@@ -422,32 +429,157 @@ function generateContextSummary(context) {
     return summary;
 }
 
-// Clear context
-function clearContext() {
-    const contextSection = document.getElementById('context-section');
-    const contextContent = document.getElementById('context-content');
-    
-    if (contextSection) {
-        contextSection.style.display = 'none';
-    }
-    
-    if (contextContent) {
-        contextContent.innerHTML = '<div id="context-loading">Loading context...</div>';
-    }
+       // Clear context
+       function clearContext() {
+           const contextSection = document.getElementById('context-section');
+           const contextContent = document.getElementById('context-content');
+           
+           if (contextSection) {
+               contextSection.style.display = 'none';
+           }
+           
+           if (contextContent) {
+               contextContent.innerHTML = '<div id="context-loading">Loading context...</div>';
+           }
 
-    // Clear context from storage
-    chrome.runtime.sendMessage({ 
-        action: 'addContext', 
-        context: null 
-    }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('Error clearing context:', chrome.runtime.lastError);
-        } else {
-            console.log('Context cleared successfully');
-            showStatusMessage('Context cleared!', false);
-        }
-    });
-}
+           // Clear context from storage
+           chrome.runtime.sendMessage({ 
+               action: 'addContext', 
+               context: null 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error clearing context:', chrome.runtime.lastError);
+               } else {
+                   console.log('Context cleared successfully');
+                   showStatusMessage('Context cleared!', false);
+               }
+           });
+       }
+
+       // AI Prompt Management Functions
+       function saveAIPrompt() {
+           const aiPromptTextarea = document.getElementById('ai-prompt');
+           if (!aiPromptTextarea) {
+               console.error('AI prompt textarea not found');
+               return;
+           }
+           
+           const prompt = aiPromptTextarea.value.trim();
+           console.log('Saving AI prompt:', prompt);
+           
+           // Save to storage
+           chrome.runtime.sendMessage({ 
+               action: 'saveAIPrompt', 
+               prompt: prompt 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error saving AI prompt:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not save AI prompt', true);
+               } else if (response && response.success) {
+                   console.log('AI prompt saved successfully');
+                   showStatusMessage('AI prompt saved successfully!', false);
+               } else {
+                   console.error('Error saving AI prompt:', response);
+                   showStatusMessage('Error: Could not save AI prompt', true);
+               }
+           });
+       }
+
+       function resetAIPrompt() {
+           const aiPromptTextarea = document.getElementById('ai-prompt');
+           if (aiPromptTextarea) {
+               aiPromptTextarea.value = DEFAULT_AI_PROMPT;
+               showStatusMessage('AI prompt reset to default', false);
+           }
+       }
+
+       function previewAIPrompt() {
+           const aiPromptTextarea = document.getElementById('ai-prompt');
+           if (!aiPromptTextarea) {
+               console.error('AI prompt textarea not found');
+               return;
+           }
+           
+           const prompt = aiPromptTextarea.value.trim();
+           if (!prompt) {
+               showStatusMessage('Please enter a prompt to preview', true);
+               return;
+           }
+           
+           // Get current context for preview
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context for preview:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not get context for preview', true);
+                   return;
+               }
+               
+               const context = response && response.context;
+               if (!context) {
+                   showStatusMessage('No context available for preview. Please scrape context first.', true);
+                   return;
+               }
+               
+               // Prepare preview
+               const previewText = prepareContextForAI(context);
+               
+               // Show preview in a modal or alert
+               const previewWindow = window.open('', '_blank', 'width=800,height=600,scrollbars=yes,resizable=yes');
+               previewWindow.document.write(`
+                   <html>
+                   <head>
+                       <title>AI Prompt Preview</title>
+                       <style>
+                           body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; }
+                           .preview-container { max-width: 800px; margin: 0 auto; }
+                           .prompt-section { background: #e3f2fd; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+                           .context-section { background: #f5f5f5; padding: 15px; border-radius: 5px; white-space: pre-wrap; }
+                           h1 { color: #1976d2; }
+                           h2 { color: #424242; }
+                       </style>
+                   </head>
+                   <body>
+                       <div class="preview-container">
+                           <h1>🤖 AI Prompt Preview</h1>
+                           <h2>Your Custom Prompt:</h2>
+                           <div class="prompt-section">${prompt}</div>
+                           <h2>Full Context to be Sent:</h2>
+                           <div class="context-section">${previewText}</div>
+                       </div>
+                   </body>
+                   </html>
+               `);
+               previewWindow.document.close();
+               
+               showStatusMessage('Preview opened in new window', false);
+           });
+       }
+
+       function loadAIPrompt() {
+           console.log('Loading AI prompt...');
+           
+           chrome.runtime.sendMessage({ 
+               action: 'getAIPrompt' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting AI prompt:', chrome.runtime.lastError);
+                   return;
+               }
+               
+               const aiPromptTextarea = document.getElementById('ai-prompt');
+               if (aiPromptTextarea) {
+                   if (response && response.prompt) {
+                       aiPromptTextarea.value = response.prompt;
+                       console.log('AI prompt loaded:', response.prompt);
+                   } else {
+                       aiPromptTextarea.value = DEFAULT_AI_PROMPT;
+                       console.log('Using default AI prompt');
+                   }
+               }
+           });
+       }
 
 // Load saved text
 function loadSavedText() {
@@ -516,12 +648,31 @@ function init() {
            if (aiGenerateButton) {
                aiGenerateButton.addEventListener('click', generateAIResponse);
            }
-    
-    // Load saved text
-    loadSavedText();
-    
-    // Load context
-    loadContext();
+           
+           // Set up AI prompt button listeners
+           const savePromptButton = document.getElementById('save-prompt');
+           if (savePromptButton) {
+               savePromptButton.addEventListener('click', saveAIPrompt);
+           }
+           
+           const resetPromptButton = document.getElementById('reset-prompt');
+           if (resetPromptButton) {
+               resetPromptButton.addEventListener('click', resetAIPrompt);
+           }
+           
+           const previewPromptButton = document.getElementById('preview-prompt');
+           if (previewPromptButton) {
+               previewPromptButton.addEventListener('click', previewAIPrompt);
+           }
+           
+           // Load saved text
+           loadSavedText();
+           
+           // Load context
+           loadContext();
+           
+           // Load AI prompt
+           loadAIPrompt();
     
     // Start time updates
     updateTime();

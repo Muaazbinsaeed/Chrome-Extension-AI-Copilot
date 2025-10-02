@@ -107,6 +107,18 @@
                        <div id="context-content" style="background: #f8f9fa; padding: 10px; border-radius: 4px; border: 1px solid #e9ecef; max-height: 300px; overflow-y: auto; font-size: 12px; line-height: 1.4;">
                            <div id="context-loading">Loading context...</div>
                        </div>
+                       
+                       <div class="ai-settings-section" style="margin-top: 15px; padding: 12px; background: #fff3e0; border-radius: 4px; border: 1px solid #ffcc02;">
+                           <h5 style="margin: 0 0 8px 0; color: #e65100; font-size: 14px;">🤖 AI Settings</h5>
+                           <label for="ai-prompt" style="display: block; margin-bottom: 5px; font-size: 12px; color: #333;">AI Prompt:</label>
+                           <textarea id="ai-prompt" placeholder="Enter your custom prompt for the AI..." style="width: 100%; min-height: 60px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-family: Arial, sans-serif; font-size: 12px; resize: vertical; box-sizing: border-box;">Summarize the following context and draft a reply. Give 1 reply.</textarea>
+                           <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+                               <button id="save-prompt" class="button" style="font-size: 11px; padding: 4px 8px; background: #4CAF50;">💾 Save Prompt</button>
+                               <button id="reset-prompt" class="button" style="font-size: 11px; padding: 4px 8px; background: #9E9E9E;">🔄 Reset</button>
+                               <button id="preview-prompt" class="button" style="font-size: 11px; padding: 4px 8px; background: #2196F3;">👁️ Preview</button>
+                           </div>
+                       </div>
+                       
                        <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
                            <button id="summarize-context" class="button" style="font-size: 12px; padding: 6px 12px; background: #9C27B0;">📝 Summarize & Add</button>
                            <button id="ai-generate" class="button" style="font-size: 12px; padding: 6px 12px; background: #FF5722;">🤖 AI Generate</button>
@@ -119,6 +131,9 @@
                        <li><strong>➕ Add</strong> - Scrape conversation context from the current page</li>
                        <li><strong>📝 Summarize & Add</strong> - Generate summary from scraped context and add to text field</li>
                        <li><strong>🤖 AI Generate</strong> - Send context to ChatGPT and get AI-generated response</li>
+                       <li><strong>💾 Save Prompt</strong> - Save your custom AI prompt</li>
+                       <li><strong>🔄 Reset</strong> - Reset AI prompt to default</li>
+                       <li><strong>👁️ Preview</strong> - Preview how your prompt will be sent to AI</li>
                        <li><strong>📋 Open</strong> - Open this side panel</li>
                        <li><strong>📝 Insert</strong> - Insert your saved text into textboxes</li>
                        <li>Context is automatically redacted for sensitive data</li>
