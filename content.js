@@ -18,78 +18,136 @@ const redactionPatterns = {
 // Function to add buttons to textbox
 function addButtonToTextbox(textbox) {
     // Check if buttons already exist
-    if (textbox.parentNode.querySelector('.side-panel-button')) {
+    if (textbox.parentNode.querySelector('.smart-context-button')) {
         return;
     }
 
-    // Create button container
+    // Create compact button container
     const buttonContainer = document.createElement('div');
-    buttonContainer.className = 'textbox-buttons';
+    buttonContainer.className = 'smart-textbox-buttons';
     buttonContainer.style.cssText = `
         position: absolute;
-        right: 5px;
+        right: 2px;
         top: 50%;
         transform: translateY(-50%);
         display: flex;
-        gap: 4px;
+        gap: 2px;
         z-index: 1000;
+        opacity: 0.7;
+        transition: opacity 0.2s ease;
     `;
+    
+    // Show buttons on hover
+    const textboxContainer = textbox.parentNode;
+    textboxContainer.addEventListener('mouseenter', () => {
+        buttonContainer.style.opacity = '1';
+    });
+    textboxContainer.addEventListener('mouseleave', () => {
+        buttonContainer.style.opacity = '0.7';
+    });
 
-    // Create "Add Context" button
+    // Create compact smart buttons
     const addButton = document.createElement('button');
-    addButton.className = 'add-context-button';
-    addButton.innerHTML = '➕ Add';
+    addButton.className = 'smart-context-button';
+    addButton.innerHTML = '➕';
+    addButton.title = 'Add context';
     addButton.style.cssText = `
         background: #FF9800;
         color: white;
         border: none;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-size: 9px;
         cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        min-width: 20px;
+        height: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
     `;
 
-    // Create "Open Side Panel" button
     const openButton = document.createElement('button');
-    openButton.className = 'side-panel-button';
-    openButton.innerHTML = '📋 Open';
+    openButton.className = 'smart-context-button';
+    openButton.innerHTML = '📋';
+    openButton.title = 'Open panel';
     openButton.style.cssText = `
         background: #2196F3;
         color: white;
         border: none;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-size: 9px;
         cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        min-width: 20px;
+        height: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
     `;
 
-    // Create "Insert Text" button
     const insertButton = document.createElement('button');
-    insertButton.className = 'insert-text-button';
-    insertButton.innerHTML = '📝 Insert';
+    insertButton.className = 'smart-context-button';
+    insertButton.innerHTML = '📝';
+    insertButton.title = 'Insert text';
     insertButton.style.cssText = `
         background: #4CAF50;
         color: white;
         border: none;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-size: 11px;
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-size: 9px;
         cursor: pointer;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        min-width: 20px;
+        height: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
     `;
 
-    // Add click event listeners
+    // Add smart hover effects
+    const addHoverEffect = (button, originalBg) => {
+        button.addEventListener('mouseenter', () => {
+            button.style.transform = 'scale(1.1)';
+            button.style.boxShadow = '0 2px 6px rgba(0,0,0,0.3)';
+        });
+        button.addEventListener('mouseleave', () => {
+            button.style.transform = 'scale(1)';
+            button.style.boxShadow = '0 1px 2px rgba(0,0,0,0.2)';
+        });
+    };
+
+    addHoverEffect(addButton, '#FF9800');
+    addHoverEffect(openButton, '#2196F3');
+    addHoverEffect(insertButton, '#4CAF50');
+
+    // Add click event listeners with smart feedback
     addButton.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        addButton.innerHTML = '⏳';
+        addButton.style.background = '#FFC107';
+        setTimeout(() => {
+            addButton.innerHTML = '➕';
+            addButton.style.background = '#FF9800';
+        }, 1000);
         addContextToSidebar(textbox);
     });
 
     openButton.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        openButton.innerHTML = '⏳';
+        openButton.style.background = '#1976D2';
+        setTimeout(() => {
+            openButton.innerHTML = '📋';
+            openButton.style.background = '#2196F3';
+        }, 500);
         openSidePanel();
     });
 
@@ -97,6 +155,12 @@ function addButtonToTextbox(textbox) {
         console.log('Insert button clicked!');
         e.preventDefault();
         e.stopPropagation();
+        insertButton.innerHTML = '⏳';
+        insertButton.style.background = '#388E3C';
+        setTimeout(() => {
+            insertButton.innerHTML = '📝';
+            insertButton.style.background = '#4CAF50';
+        }, 500);
         insertTextToField(textbox);
     });
 
@@ -370,7 +434,7 @@ function detectTextboxes() {
 
 // Function to remove all injected buttons
 function removeAllButtons() {
-    const buttonContainers = document.querySelectorAll('.textbox-buttons');
+    const buttonContainers = document.querySelectorAll('.smart-textbox-buttons');
     buttonContainers.forEach(container => container.remove());
 }
 
