@@ -154,68 +154,133 @@ async function waitForChatGPTReady() {
 
 // Find the ChatGPT input field
 function findInputField() {
+    console.log('Looking for ChatGPT input field...');
+    
     // Try multiple selectors for ChatGPT input
     const selectors = [
         'textarea[data-id="root"]',
         'textarea[placeholder*="Message"]',
         'textarea[placeholder*="Send a message"]',
+        'textarea[placeholder*="message"]',
         'textarea[data-testid="textbox"]',
         'textarea[role="textbox"]',
         'div[contenteditable="true"]',
+        'textarea[id*="prompt"]',
+        'textarea[class*="prompt"]',
         'textarea'
     ];
     
     for (const selector of selectors) {
         const element = document.querySelector(selector);
+        console.log(`Checking selector: ${selector}, found: ${!!element}`);
+        
         if (element && element.offsetParent !== null) { // Check if visible
+            console.log('Found input field:', selector);
             return element;
         }
     }
     
+    // Fallback: look for any textarea that might be the input
+    const allTextareas = document.querySelectorAll('textarea');
+    for (const textarea of allTextareas) {
+        if (textarea.offsetParent !== null && 
+            (textarea.placeholder || textarea.getAttribute('data-testid'))) {
+            console.log('Found fallback input field');
+            return textarea;
+        }
+    }
+    
+    console.log('No input field found');
     return null;
 }
 
 // Send message to ChatGPT
 async function sendMessage(inputField, message) {
-    console.log('Sending message to ChatGPT:', message);
+    console.log('Sending message to ChatGPT:', message.substring(0, 100) + '...');
     
     // Focus the input field
     inputField.focus();
+    await new Promise(resolve => setTimeout(resolve, 100));
     
     // Clear any existing content
     inputField.value = '';
     inputField.textContent = '';
+    inputField.innerHTML = '';
     
-    // Try auto-fill first
+    // Try multiple methods to set the text
     try {
+        // Method 1: Direct value setting
         inputField.value = message;
         inputField.textContent = message;
         
         // Dispatch input events
-        const inputEvent = new Event('input', { bubbles: true });
-        const changeEvent = new Event('change', { bubbles: true });
+        const inputEvent = new Event('input', { bubbles: true, cancelable: true });
+        const changeEvent = new Event('change', { bubbles: true, cancelable: true });
         inputField.dispatchEvent(inputEvent);
         inputField.dispatchEvent(changeEvent);
         
-        // Wait a bit for the UI to update
+        // Wait for UI to update
         await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Check if text was set correctly
+        if (inputField.value !== message && inputField.textContent !== message) {
+            console.log('Direct setting failed, trying simulated typing...');
+            await simulateTyping(inputField, message);
+        }
         
     } catch (error) {
         console.log('Auto-fill failed, trying simulated typing:', error);
         await simulateTyping(inputField, message);
     }
     
-    // Press Enter to send
-    const enterEvent = new KeyboardEvent('keydown', {
-        key: 'Enter',
-        code: 'Enter',
-        keyCode: 13,
-        which: 13,
-        bubbles: true
-    });
-    inputField.dispatchEvent(enterEvent);
+    // Wait a bit more for the UI to be ready
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    // Try to find and click the send button
+    const sendButton = findSendButton();
+    if (sendButton) {
+        console.log('Clicking send button...');
+        sendButton.click();
+    } else {
+        console.log('Send button not found, trying Enter key...');
+        // Press Enter to send
+        const enterEvent = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            code: 'Enter',
+            keyCode: 13,
+            which: 13,
+            bubbles: true,
+            cancelable: true
+        });
+        inputField.dispatchEvent(enterEvent);
+    }
     
     console.log('Message sent to ChatGPT');
+}
+
+// Find the send button
+function findSendButton() {
+    const selectors = [
+        'button[data-testid="send-button"]',
+        'button[aria-label*="Send"]',
+        'button[aria-label*="send"]',
+        'button[title*="Send"]',
+        'button[title*="send"]',
+        'button[type="submit"]',
+        'button:has(svg)',
+        'button[class*="send"]'
+    ];
+    
+    for (const selector of selectors) {
+        const button = document.querySelector(selector);
+        if (button && button.offsetParent !== null) {
+            console.log('Found send button:', selector);
+            return button;
+        }
+    }
+    
+    console.log('No send button found');
+    return null;
 }
 
 // Simulate typing as fallback
@@ -237,28 +302,56 @@ async function waitForResponse() {
     return new Promise((resolve, reject) => {
         let responseText = '';
         let checkCount = 0;
+        let lastResponseLength = 0;
+        let stableCount = 0;
         const maxChecks = CONFIG.MAX_WAIT_TIME / CONFIG.CHECK_INTERVAL;
+        
+        console.log('Starting to wait for ChatGPT response...');
         
         const checkForResponse = () => {
             checkCount++;
+            console.log(`Checking for response (attempt ${checkCount}/${maxChecks})...`);
             
             try {
                 // Look for assistant response
                 const response = findAssistantResponse();
                 if (response) {
-                    responseText = response;
-                    console.log('Response found:', responseText);
+                    console.log('Response found, checking stability...');
                     
-                    // Wait for review period
-                    setTimeout(() => {
-                        resolve(responseText);
-                    }, CONFIG.REVIEW_TIME);
-                    return;
+                    // Check if response is stable (not still being typed)
+                    if (response.length === lastResponseLength && response.length > 0) {
+                        stableCount++;
+                        console.log(`Response stable for ${stableCount} checks`);
+                        
+                        // If response has been stable for 3 checks, consider it complete
+                        if (stableCount >= 3) {
+                            responseText = response;
+                            console.log('Final response:', responseText);
+                            
+                            // Wait for review period
+                            setTimeout(() => {
+                                resolve(responseText);
+                            }, CONFIG.REVIEW_TIME);
+                            return;
+                        }
+                    } else {
+                        stableCount = 0;
+                        lastResponseLength = response.length;
+                        console.log(`Response length changed: ${response.length} characters`);
+                    }
+                } else {
+                    stableCount = 0;
+                    lastResponseLength = 0;
                 }
                 
                 // Check if we've exceeded max wait time
                 if (checkCount >= maxChecks) {
-                    reject(new Error('Timeout waiting for ChatGPT response'));
+                    if (responseText) {
+                        console.log('Timeout reached, but we have a response:', responseText);
+                        resolve(responseText);
+                    } else {
+                        reject(new Error('Timeout waiting for ChatGPT response'));
+                    }
                     return;
                 }
                 
@@ -266,6 +359,7 @@ async function waitForResponse() {
                 setTimeout(checkForResponse, CONFIG.CHECK_INTERVAL);
                 
             } catch (error) {
+                console.error('Error in response checking:', error);
                 reject(error);
             }
         };
@@ -276,44 +370,89 @@ async function waitForResponse() {
 
 // Find the assistant's response
 function findAssistantResponse() {
+    console.log('Looking for assistant response...');
+    
     // Try multiple selectors for assistant response
     const selectors = [
+        '[data-message-author-role="assistant"] .markdown',
+        '[data-message-author-role="assistant"] .prose',
         '[data-message-author-role="assistant"]',
-        '[data-testid="conversation-turn-3"]', // Usually the assistant's turn
+        '[data-testid="conversation-turn-3"] .markdown',
+        '[data-testid="conversation-turn-3"] .prose',
+        '[data-testid="conversation-turn-3"]',
         '.markdown.prose',
         '[class*="markdown"]',
         '[class*="prose"]',
-        'div[data-message-id]'
+        'div[data-message-id]',
+        'div[role="presentation"] .markdown',
+        'div[role="presentation"] .prose'
     ];
     
     for (const selector of selectors) {
         const elements = document.querySelectorAll(selector);
+        console.log(`Found ${elements.length} elements for selector: ${selector}`);
+        
         for (const element of elements) {
             const text = element.textContent?.trim();
+            console.log(`Element text length: ${text?.length || 0}`);
+            
             if (text && text.length > 10) {
-                // Clean up the response
-                return cleanResponse(text);
+                // Check if this looks like a real response (not just UI elements)
+                if (text.includes('Suggested Reply:') || 
+                    text.includes('Here') || 
+                    text.includes('Based on') ||
+                    text.includes('I can') ||
+                    text.includes('The context') ||
+                    text.length > 50) {
+                    console.log('Found valid response:', text.substring(0, 100) + '...');
+                    return cleanResponse(text);
+                }
             }
         }
     }
     
+    // Fallback: look for any text that might be a response
+    const allTextElements = document.querySelectorAll('div, p, span');
+    for (const element of allTextElements) {
+        const text = element.textContent?.trim();
+        if (text && text.length > 50 && 
+            (text.includes('Suggested Reply:') || 
+             text.includes('Here') || 
+             text.includes('Based on') ||
+             text.includes('I can') ||
+             text.includes('The context'))) {
+            console.log('Found fallback response:', text.substring(0, 100) + '...');
+            return cleanResponse(text);
+        }
+    }
+    
+    console.log('No assistant response found');
     return null;
 }
 
 // Clean up the response text
 function cleanResponse(text) {
+    console.log('Cleaning response text:', text.substring(0, 200) + '...');
+    
     // Remove common ChatGPT UI artifacts
     let cleaned = text
         .replace(/^ChatGPT\s*:?\s*/i, '')
         .replace(/^Assistant\s*:?\s*/i, '')
         .replace(/^AI\s*:?\s*/i, '')
+        .replace(/^Suggested Reply:\s*/i, '') // Remove "Suggested Reply:" prefix
+        .replace(/^Reply:\s*/i, '') // Remove "Reply:" prefix
         .replace(/\n{3,}/g, '\n\n') // Remove excessive newlines
         .trim();
     
-    // Remove any remaining UI elements
-    cleaned = cleaned.replace(/\[.*?\]/g, ''); // Remove [brackets]
-    cleaned = cleaned.replace(/\(.*?\)/g, ''); // Remove (parentheses) that might be UI elements
+    // Remove any remaining UI elements but be more careful
+    cleaned = cleaned.replace(/\[Copy\]/g, ''); // Remove [Copy] buttons
+    cleaned = cleaned.replace(/\[Regenerate\]/g, ''); // Remove [Regenerate] buttons
+    cleaned = cleaned.replace(/\[Edit\]/g, ''); // Remove [Edit] buttons
     
+    // Remove empty lines at the beginning and end
+    cleaned = cleaned.replace(/^\s*\n+/, '').replace(/\n+\s*$/, '');
+    
+    console.log('Cleaned response:', cleaned.substring(0, 200) + '...');
     return cleaned;
 }
 

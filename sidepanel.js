@@ -315,37 +315,47 @@ function notifyContentScripts(text) {
            return contextText.trim();
        }
 
-       // Listen for AI response
-       function listenForAIResponse() {
-           const listener = (request, sender, sendResponse) => {
-               if (request.action === 'aiResponse') {
-                   console.log('Received AI response:', request.response);
-                   
-                   // Add AI response to text field
-                   const textarea = document.getElementById('custom-text');
-                   if (textarea) {
-                       const currentText = textarea.value.trim();
-                       const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${request.response}` : request.response;
-                       textarea.value = newText;
-                       
-                       // Save the updated text
-                       saveText();
-                       
-                       showStatusMessage('AI response added to text field!', false);
-                   }
-                   
-                   // Remove listener
-                   chrome.runtime.onMessage.removeListener(listener);
-               }
-           };
-           
-           chrome.runtime.onMessage.addListener(listener);
-           
-           // Set timeout to remove listener
-           setTimeout(() => {
-               chrome.runtime.onMessage.removeListener(listener);
-           }, 60000); // 60 seconds timeout
-       }
+// Listen for AI response
+function listenForAIResponse() {
+    console.log('Setting up AI response listener...');
+    
+    const listener = (request, sender, sendResponse) => {
+        console.log('Received message in sidepanel:', request);
+        
+        if (request.action === 'aiResponse') {
+            console.log('Received AI response:', request.response);
+            
+            // Add AI response to text field
+            const textarea = document.getElementById('custom-text');
+            if (textarea) {
+                const currentText = textarea.value.trim();
+                const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${request.response}` : request.response;
+                textarea.value = newText;
+                
+                // Save the updated text
+                saveText();
+                
+                showStatusMessage('AI response added to text field!', false);
+                console.log('AI response successfully added to text field');
+            } else {
+                console.error('Textarea not found for AI response');
+                showStatusMessage('Error: Could not find text field for AI response', true);
+            }
+            
+            // Remove listener
+            chrome.runtime.onMessage.removeListener(listener);
+        }
+    };
+    
+    chrome.runtime.onMessage.addListener(listener);
+    
+    // Set timeout to remove listener
+    setTimeout(() => {
+        console.log('Removing AI response listener due to timeout');
+        chrome.runtime.onMessage.removeListener(listener);
+        showStatusMessage('AI response timeout - please try again', true);
+    }, 60000); // 60 seconds timeout
+}
 
 // Generate a summary from the scraped context
 function generateContextSummary(context) {

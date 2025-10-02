@@ -250,25 +250,32 @@ async function handleOpenChatGPT(context, sendResponse) {
         // Send context to the popup
         setTimeout(async () => {
             try {
+                console.log('Sending context to ChatGPT popup...');
                 const response = await chrome.tabs.sendMessage(popup.tabs[0].id, {
                     action: 'sendToChatGPT',
                     context: context
                 });
                 
-                console.log('ChatGPT response:', response);
+                console.log('ChatGPT response received:', response);
                 
                 if (response && response.success) {
+                    console.log('AI response captured:', response.response);
+                    
                     // Send AI response back to side panel
                     chrome.runtime.sendMessage({
                         action: 'aiResponse',
                         response: response.response
                     });
                     
-                    // Close the popup after a delay
+                    console.log('AI response sent to side panel');
+                    
+                    // Close the popup after a delay (5 seconds for review)
                     setTimeout(() => {
+                        console.log('Closing ChatGPT popup after review period');
                         chrome.windows.remove(popup.id);
-                    }, 2000);
+                    }, 5000); // User requested 5 seconds for manual review
                 } else {
+                    console.error('ChatGPT response failed:', response);
                     sendResponse({ 
                         success: false, 
                         error: response ? response.error : 'Unknown error',
