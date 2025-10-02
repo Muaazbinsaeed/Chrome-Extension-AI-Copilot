@@ -1,4 +1,5 @@
 // Simple Side Panel JavaScript
+// Created by: Muaaz Bin Saeed
 console.log('Side panel loaded');
 
 // Show message when button is clicked

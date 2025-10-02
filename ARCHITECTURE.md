@@ -1,5 +1,7 @@
 # Chrome Extension Architecture & Flow
 
+**Created by: Muaaz Bin Saeed**
+
 ## 🏗️ System Architecture
 
 ```

@@ -1,4 +1,5 @@
 // Simple background script for side panel extension
+// Created by: Muaaz Bin Saeed
 console.log('Simple side panel extension loaded');
 
 // Wait for storage API to be available

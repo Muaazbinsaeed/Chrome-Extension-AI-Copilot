@@ -1,5 +1,7 @@
 # Smart Chrome Extension - Context-Aware Text Injection Tool
 
+**Created by: Muaaz Bin Saeed**
+
 A Chrome extension that automatically detects textboxes on web pages, scrapes conversation context, and allows intelligent text insertion with privacy protection through automatic sensitive data redaction.
 
 ## 🚀 Features

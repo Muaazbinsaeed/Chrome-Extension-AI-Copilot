@@ -1,4 +1,5 @@
 // ChatGPT Content Script for Popup Automation
+// Created by: Muaaz Bin Saeed
 // This script runs in the ChatGPT popup window to handle automation
 
 console.log('ChatGPT content script loaded');

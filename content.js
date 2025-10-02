@@ -1,4 +1,5 @@
 // Content script for detecting textboxes and adding side panel buttons
+// Created by: Muaaz Bin Saeed
 console.log('Content script loaded');
 
 // Cache for the current insert text
