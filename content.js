@@ -118,14 +118,14 @@ function addButtonToTextbox(textbox) {
 
 // Function to open side panel
 function openSidePanel() {
-    // Open side panel with retry to handle transient background reloads
-    sendMessageWithRetry({ action: 'openSidePanel' }, 5, 250)
-        .then(() => {
+    // Send message to background script to open side panel
+    chrome.runtime.sendMessage({ action: 'openSidePanel' }, (response) => {
+        if (chrome.runtime.lastError) {
+            console.error('Error opening side panel:', chrome.runtime.lastError);
+        } else {
             console.log('Side panel opened');
-        })
-        .catch((err) => {
-            console.error('Failed to open side panel after retries:', err);
-        });
+        }
+    });
 }
 
 // Function to redact sensitive data
@@ -253,52 +253,23 @@ function addContextToSidebar(textbox) {
         // Scrape context
         const context = scrapeConversationContext(textbox);
         
-        // Send context to background script with retry handling
-        sendMessageWithRetry({ action: 'addContext', context }, 3, 200)
-            .then(() => {
+        // Send context to background script
+        chrome.runtime.sendMessage({ 
+            action: 'addContext', 
+            context: context 
+        }, (response) => {
+            if (chrome.runtime.lastError) {
+                console.error('Error sending context to background:', chrome.runtime.lastError);
+            } else {
                 console.log('Context sent to background successfully');
                 // Open side panel to show the context
                 openSidePanel();
-            })
-            .catch((err) => {
-                console.error('Failed to send context after retries:', err);
-            });
+            }
+        });
         
     } catch (error) {
         console.error('Error scraping context:', error);
     }
-}
-
-// Helper: robust runtime messaging with retries for transient errors
-function sendMessageWithRetry(message, maxRetries = 7, baseDelayMs = 200) {
-    return new Promise((resolve, reject) => {
-        const trySend = (attempt) => {
-            if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
-                reject(new Error('Chrome runtime not available'));
-                return;
-            }
-            chrome.runtime.sendMessage(message, (response) => {
-                const lastErr = chrome.runtime.lastError;
-                if (!lastErr) {
-                    resolve(response);
-                    return;
-                }
-                const msg = String(lastErr.message || '').toLowerCase();
-                const transient = msg.includes('context invalidated') ||
-                                  msg.includes('the message port closed') ||
-                                  msg.includes('could not establish connection') ||
-                                  msg.includes('receiving end does not exist') ||
-                                  msg.includes('no response received');
-                if (transient && attempt < maxRetries) {
-                    const delay = Math.min(baseDelayMs * Math.pow(2, attempt - 1), 2000);
-                    setTimeout(() => trySend(attempt + 1), delay);
-                } else {
-                    reject(lastErr || new Error('Unknown messaging error'));
-                }
-            });
-        };
-        trySend(1);
-    });
 }
 
 // Function to insert text into field
@@ -329,36 +300,6 @@ function insertTextDirectly(textbox, textToInsert) {
         textbox.focus();
         console.log('Textbox focused');
         
-        // Handle contenteditable elements (like ProseMirror)
-        if (textbox.isContentEditable) {
-            console.log('Inserting into contenteditable element');
-            
-            // Use document.execCommand for contenteditable
-            const selection = window.getSelection();
-            if (selection && selection.rangeCount > 0) {
-                const range = selection.getRangeAt(0);
-                range.deleteContents();
-                const textNode = document.createTextNode(textToInsert);
-                range.insertNode(textNode);
-                
-                // Move cursor to end of inserted text
-                range.setStartAfter(textNode);
-                range.collapse(true);
-                selection.removeAllRanges();
-                selection.addRange(range);
-            } else {
-                // Fallback: use execCommand
-                document.execCommand('insertText', false, textToInsert);
-            }
-            
-            // Trigger input events
-            textbox.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-            textbox.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-            console.log('Text inserted into contenteditable successfully');
-            return;
-        }
-        
-        // Handle regular input/textarea elements
         // Insert text at cursor position or replace selection
         const start = textbox.selectionStart || 0;
         const end = textbox.selectionEnd || 0;
@@ -397,15 +338,13 @@ function insertTextDirectly(textbox, textToInsert) {
 
 // Function to detect and process textboxes
 function detectTextboxes() {
-    // Selectors for different types of text inputs (including contenteditable)
+    // Selectors for different types of text inputs
     const textboxSelectors = [
         'input[type="text"]:not([readonly]):not([disabled])',
         'input[type="email"]:not([readonly]):not([disabled])',
         'input[type="password"]:not([readonly]):not([disabled])',
         'input[type="search"]:not([readonly]):not([disabled])',
-        'textarea:not([readonly]):not([disabled])',
-        'div[contenteditable="true"]',
-        '[contenteditable="true"]'
+        'textarea:not([readonly]):not([disabled])'
     ];
 
     // Find all textboxes
@@ -420,13 +359,6 @@ function detectTextboxes() {
         // Skip if textbox is hidden or disabled
         if (textbox.offsetParent === null || textbox.disabled) {
             console.log(`Skipping textbox ${index} - hidden or disabled`);
-            return;
-        }
-        
-        // Skip hidden fallback textareas (like ChatGPT's)
-        const computedStyle = window.getComputedStyle(textbox);
-        if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
-            console.log(`Skipping textbox ${index} - CSS hidden`);
             return;
         }
 

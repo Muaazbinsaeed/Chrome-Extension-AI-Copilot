@@ -171,326 +171,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                }
                return true; // Keep message channel open for async response
            }
-
-           if (request.action === 'aiGenerateFromContext') {
-               (async () => {
-                   try {
-                       // Ensure context exists
-                       const context = memoryStorage.scrapedContext;
-                       if (!context) {
-                           sendResponse({ success: false, error: 'No context available' });
-                           return;
-                       }
-
-                       // Abort if user not logged in preference: abort and prompt
-                       // We cannot detect login state reliably without opening; proceed to open and let automation handle login check.
-
-                       // Open ChatGPT in popup window
-                       const popup = await chrome.windows.create({
-                           url: 'https://chatgpt.com/',
-                           type: 'popup',
-                           width: 500,
-                           height: 700
-                       });
-
-                       const popupWindowId = popup.id;
-                       // Find the tab in the new popup window
-                       const [popupTab] = await new Promise(resolve => {
-                           chrome.tabs.query({ windowId: popupWindowId }, tabs => resolve(tabs));
-                       });
-                       
-                       console.log('Popup tab created:', popupTab.id);
-
-                       // Wait for page to fully load
-                       await new Promise((resolve) => {
-                           const checkReady = () => {
-                               chrome.tabs.get(popupTab.id, (tab) => {
-                                   if (chrome.runtime.lastError || !tab) {
-                                       console.log('Tab closed or error:', chrome.runtime.lastError);
-                                       resolve();
-                                       return;
-                                   }
-                                   console.log('Tab status:', tab.status, 'URL:', tab.url);
-                                   if (tab.status === 'complete') {
-                                       console.log('Page loaded, waiting 2s for React hydration...');
-                                       setTimeout(resolve, 2000); // Wait for React to fully render
-                                   } else {
-                                       setTimeout(checkReady, 500);
-                                   }
-                               });
-                           };
-                           checkReady();
-                       });
-
-                       console.log('Ready to inject automation script');
-
-                       // Inject automation script after page loads
-                       const systemPrompt = 'Summarize the following context and draft a reply. Give 1 reply.';
-                       const contextPayload = { systemPrompt, context };
-
-                       // Helper to execute function in page
-                       const injectAutomation = async () => {
-                           try {
-                               console.log('Injecting automation script into tab:', popupTab.id);
-                               const result = await chrome.scripting.executeScript({
-                                   target: { tabId: popupTab.id },
-                                   world: 'MAIN',
-                                   func: (payload) => {
-                                       // Automation inside ChatGPT page
-                                       (async () => {
-                                           console.log('[EXT] Starting ChatGPT automation...');
-                                           const ready = () => new Promise((res) => {
-                                               if (document.readyState === 'complete' || document.readyState === 'interactive') res();
-                                               else document.addEventListener('DOMContentLoaded', () => res(), { once: true });
-                                           });
-                                           await ready();
-                                           console.log('[EXT] DOM ready');
-
-                                           const waitFor = (sel, timeout = 20000) => new Promise((resolve, reject) => {
-                                               const t0 = Date.now();
-                                               const timer = setInterval(() => {
-                                                   const el = document.querySelector(sel);
-                                                   if (el) { 
-                                                       clearInterval(timer); 
-                                                       console.log('[EXT] Found element:', el);
-                                                       resolve(el); 
-                                                   }
-                                                   if (Date.now() - t0 > timeout) { 
-                                                       clearInterval(timer); 
-                                                       console.error('[EXT] Timeout waiting for:', sel);
-                                                       reject(new Error('Timeout waiting for ' + sel)); 
-                                                   }
-                                               }, 200);
-                                           });
-
-                                           // Prefer modern ChatGPT selectors (ProseMirror first)
-                                           const selectors = [
-                                               'div.ProseMirror#prompt-textarea[contenteditable="true"]',
-                                               '#prompt-textarea.ProseMirror',
-                                               'div.ProseMirror[contenteditable="true"]',
-                                               'textarea[data-testid="prompt-textarea"]',
-                                               'textarea[placeholder*="Message"]',
-                                               'div[contenteditable="true"]',
-                                               'textarea'
-                                           ];
-                                           console.log('[EXT] Looking for input with selectors:', selectors);
-                                           const inputSelector = selectors.join(', ');
-                                           let inputEl;
-                                           try {
-                                               inputEl = await waitFor(inputSelector, 15000);
-                                               console.log('[EXT] Input element found:', inputEl.tagName, inputEl.id, inputEl.className);
-                                           } catch (e) {
-                                               console.error('[EXT] Input not found:', e);
-                                               window.postMessage({ type: 'EXT_AI_ERROR', error: 'Not logged in or input not found' }, '*');
-                                               return;
-                                           }
-
-                                          const compose = `${payload.systemPrompt}\n\n${JSON.stringify(payload.context, null, 2)}`;
-
-                                          const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
-                                           // Multi-strategy setter for React/ProseMirror inputs
-                                           const setValueRobust = async (el, text) => {
-                                               console.log('[EXT] setValueRobust called with text length:', text.length);
-                                               if (!el) {
-                                                   console.error('[EXT] No element provided');
-                                                   return false;
-                                               }
-                                               console.log('[EXT] Element to fill:', el.tagName, el.id, 'isContentEditable:', el.isContentEditable, 'classes:', el.className);
-                                               el.focus();
-                                               await sleep(100);
-                                               
-                                               // Strategy 1: ProseMirror contentEditable (most reliable for ChatGPT)
-                                               if (el.isContentEditable && el.classList.contains('ProseMirror')) {
-                                                   console.log('[EXT] Using ProseMirror strategy');
-                                                   try {
-                                                       // Clear existing content
-                                                       const range = document.createRange();
-                                                       range.selectNodeContents(el);
-                                                       const sel = window.getSelection();
-                                                       sel.removeAllRanges();
-                                                       sel.addRange(range);
-                                                       console.log('[EXT] Content selected');
-                                                       
-                                                       // Insert text using execCommand
-                                                       const inserted = document.execCommand('insertText', false, text);
-                                                       console.log('[EXT] execCommand insertText result:', inserted);
-                                                       console.log('[EXT] Current textContent length:', (el.textContent || '').length);
-                                                       
-                                                       if (!inserted || (el.textContent || '').length < 10) {
-                                                           console.log('[EXT] execCommand failed, using DOM manipulation');
-                                                           // Fallback: direct DOM manipulation for ProseMirror
-                                                           el.innerHTML = '';
-                                                           const p = document.createElement('p');
-                                                           p.textContent = text;
-                                                           el.appendChild(p);
-                                                           console.log('[EXT] DOM manipulation complete, textContent:', el.textContent.substring(0, 100));
-                                                       }
-                                                       
-                                                       // Trigger input events
-                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-                                                       el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                                                       console.log('[EXT] Events dispatched');
-                                                       await sleep(200);
-                                                       console.log('[EXT] ProseMirror strategy complete, final textContent length:', (el.textContent || '').length);
-                                                       return true;
-                                                   } catch (e) {
-                                                       console.error('[EXT] ProseMirror strategy failed:', e);
-                                                   }
-                                               }
-                                               
-                                               // Strategy 2: Native value setter for textareas
-                                               try {
-                                                   if ('value' in el && el.tagName === 'TEXTAREA') {
-                                                       const proto = Object.getPrototypeOf(el);
-                                                       const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-                                                       if (desc && typeof desc.set === 'function') {
-                                                           desc.set.call(el, text);
-                                                       } else {
-                                                           el.value = text;
-                                                       }
-                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertFromPaste', data: text }));
-                                                       el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                                                       await sleep(100);
-                                                       if ((el.value || '').length >= Math.min(text.length, 50)) return true;
-                                                   }
-                                               } catch (_) {}
-                                               
-                                               // Strategy 3: Generic contentEditable
-                                               try {
-                                                   if (el.isContentEditable) {
-                                                       el.focus();
-                                                       document.execCommand('selectAll', false, null);
-                                                       document.execCommand('insertText', false, text);
-                                                       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-                                                       await sleep(100);
-                                                       return true;
-                                                   }
-                                               } catch (_) {}
-                                               
-                                               return false;
-                                           };
-
-                                          console.log('[EXT] About to set value, compose length:', compose.length);
-                                          await setValueRobust(inputEl, compose);
-                                          console.log('[EXT] Value set complete, waiting 150ms...');
-                                          await sleep(150);
-                                           // Prefer clicking the send button if present, else press Enter
-                                           const trySend = async () => {
-                                               console.log('[EXT] Attempting to send message...');
-                                               const sendBtn = document.querySelector('button[data-testid="send-button"], button[aria-label*="Send" i], button:has(svg[aria-label*="Send" i])');
-                                               if (sendBtn) {
-                                                   console.log('[EXT] Send button found, clicking...', sendBtn);
-                                                   sendBtn.click();
-                                                   return true;
-                                               }
-                                               console.log('[EXT] No send button, pressing Enter');
-                                               inputEl.focus();
-                                               const ke = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true });
-                                               inputEl.dispatchEvent(ke);
-                                               return true;
-                                           };
-                                           await trySend();
-                                           console.log('[EXT] Send complete, waiting for response...');
-
-                                           // Observe response container
-                                           const convoRootSel = '[data-testid="conversation-turn"], main, .flex.flex-col, .react-scroll-to-bottom--css';
-                                           const root = document.querySelector(convoRootSel) || document.body;
-                                           let lastText = '';
-                                           const donePromise = new Promise(resolve => {
-                                               const obs = new MutationObserver(() => {
-                                                   const candidates = Array.from(document.querySelectorAll('div.markdown, .prose, article, [data-message-author-role="assistant"]'));
-                                                   const last = candidates[candidates.length - 1];
-                                                   if (last) {
-                                                       const text = last.innerText || last.textContent || '';
-                                                       if (text && text !== lastText) {
-                                                           lastText = text;
-                                                           // Heuristic: stabilized if no changes for 1200ms and no "Stop generating"
-                                                           clearTimeout(window.__ext_ai_timer);
-                                                           window.__ext_ai_timer = setTimeout(() => {
-                                                               const stopBtn = document.querySelector('button:has(svg[aria-label="Stop generating"]) , button[aria-label*="Stop" i]');
-                                                               if (!stopBtn) {
-                                                                   resolve(text);
-                                                               }
-                                                           }, 1200);
-                                                       }
-                                                   }
-                                               });
-                                               obs.observe(root, { childList: true, subtree: true, characterData: true });
-                                           });
-
-                                           const result = await donePromise;
-                                           window.postMessage({ type: 'EXT_AI_RESULT', text: result }, '*');
-                                       })();
-                                   },
-                                   args: [contextPayload]
-                               });
-                               console.log('Script injection result:', result);
-                               if (result && result[0] && result[0].result) {
-                                   console.log('Injection successful');
-                               }
-                           } catch (e) {
-                               console.error('Injection failed:', e);
-                               sendResponse({ success: false, error: 'Script injection failed: ' + e.message });
-                           }
-                       };
-
-                       // Relay page messages back to background
-                       const onWebMessage = (msg, sender) => {
-                           if (sender.tab && sender.tab.id === popupTab.id && msg && (msg.type === 'EXT_AI_RESULT' || msg.type === 'EXT_AI_ERROR')) {
-                               chrome.runtime.onMessageExternal.removeListener(onWebMessage);
-                           }
-                       };
-
-                       // Use chrome.runtime.onMessage from executed script via window.postMessage bridge
-                       chrome.scripting.executeScript({
-                           target: { tabId: popupTab.id },
-                           world: 'MAIN',
-                           func: () => {
-                               window.addEventListener('message', (e) => {
-                                   if (e?.data?.type === 'EXT_AI_RESULT' || e?.data?.type === 'EXT_AI_ERROR') {
-                                       chrome.runtime.sendMessage(e.data);
-                                   }
-                               }, false);
-                           }
-                       });
-
-                       // Listen for result messages
-                       const handleBgMsg = async (msg, snd, resp) => {
-                           if (msg?.type === 'EXT_AI_ERROR') {
-                               sendResponse({ success: false, error: msg.error || 'AI error' });
-                               // keep popup open for user to login
-                               chrome.runtime.onMessage.removeListener(handleBgMsg);
-                           }
-                           if (msg?.type === 'EXT_AI_RESULT') {
-                               // Send to side panel text field
-                               const text = msg.text;
-                               // Wait 5s for manual review before closing
-                               setTimeout(async () => {
-                                   try { if (popupWindowId) await chrome.windows.remove(popupWindowId); } catch (e) {}
-                               }, 5000);
-
-                               // Update insert text in storage/memory and broadcast
-                               memoryStorage.insertText = text;
-                               if (storageReady && typeof chrome.storage !== 'undefined' && chrome.storage.local) {
-                                   chrome.storage.local.set({ insertText: text });
-                               }
-                               chrome.runtime.sendMessage({ action: 'broadcastTextUpdate', text });
-
-                               sendResponse({ success: true });
-                               chrome.runtime.onMessage.removeListener(handleBgMsg);
-                           }
-                       };
-                       chrome.runtime.onMessage.addListener(handleBgMsg);
-
-                       // Finally inject automation
-                       await injectAutomation();
-
-                   } catch (err) {
-                       console.error('AI flow error', err);
-                       sendResponse({ success: false, error: err.message });
-                   }
-               })();
+           
+           if (request.action === 'openChatGPT') {
+               console.log('Opening ChatGPT with context:', request.context);
+               handleOpenChatGPT(request.context, sendResponse);
                return true;
            }
 });
@@ -526,5 +210,89 @@ chrome.runtime.onStartup.addListener(async () => {
         }
     }
 });
+
+// Handle opening ChatGPT popup
+async function handleOpenChatGPT(context, sendResponse) {
+    try {
+        console.log('Opening ChatGPT popup with context:', context);
+        
+        // Create popup window
+        const popup = await chrome.windows.create({
+            url: 'https://chat.openai.com/',
+            type: 'popup',
+            width: 1200,
+            height: 800,
+            left: 100,
+            top: 100
+        });
+        
+        console.log('ChatGPT popup created:', popup.id);
+        
+        // Wait for the popup to load
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        
+        // Inject content script into the popup
+        try {
+            await chrome.scripting.executeScript({
+                target: { tabId: popup.tabs[0].id },
+                files: ['chatgpt-content.js']
+            });
+            console.log('ChatGPT content script injected successfully');
+        } catch (error) {
+            console.error('Error injecting ChatGPT content script:', error);
+            sendResponse({ 
+                success: false, 
+                error: 'Failed to inject automation script' 
+            });
+            return;
+        }
+        
+        // Send context to the popup
+        setTimeout(async () => {
+            try {
+                const response = await chrome.tabs.sendMessage(popup.tabs[0].id, {
+                    action: 'sendToChatGPT',
+                    context: context
+                });
+                
+                console.log('ChatGPT response:', response);
+                
+                if (response && response.success) {
+                    // Send AI response back to side panel
+                    chrome.runtime.sendMessage({
+                        action: 'aiResponse',
+                        response: response.response
+                    });
+                    
+                    // Close the popup after a delay
+                    setTimeout(() => {
+                        chrome.windows.remove(popup.id);
+                    }, 2000);
+                } else {
+                    sendResponse({ 
+                        success: false, 
+                        error: response ? response.error : 'Unknown error',
+                        needsLogin: response && response.needsLogin
+                    });
+                }
+            } catch (error) {
+                console.error('Error communicating with ChatGPT popup:', error);
+                sendResponse({ 
+                    success: false, 
+                    error: 'Failed to communicate with ChatGPT' 
+                });
+            }
+        }, 2000);
+        
+        sendResponse({ success: true, message: 'ChatGPT popup opened' });
+        
+    } catch (error) {
+        console.error('Error opening ChatGPT:', error);
+        sendResponse({ 
+            success: false, 
+            error: error.message 
+        });
+    }
+}
 
 console.log('Background script setup complete');

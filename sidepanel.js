@@ -182,46 +182,170 @@ function notifyContentScripts(text) {
            console.log('Context displayed successfully');
        }
 
-// Summarize context and add to text field
-function summarizeContext() {
-    console.log('Summarizing context...');
-    
-    // Get current context
-    chrome.runtime.sendMessage({ 
-        action: 'getContext' 
-    }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('Error getting context for summarization:', chrome.runtime.lastError);
-            showStatusMessage('Error: Could not get context for summarization', true);
-            return;
-        }
-        
-        const context = response && response.context;
-        if (!context) {
-            showStatusMessage('No context available to summarize', true);
-            return;
-        }
-        
-        // Generate summary
-        const summary = generateContextSummary(context);
-        console.log('Generated summary:', summary);
-        
-        // Add summary to text field
-        const textarea = document.getElementById('custom-text');
-        if (textarea) {
-            const currentText = textarea.value.trim();
-            const newText = currentText ? `${currentText}\n\n--- Context Summary ---\n${summary}` : summary;
-            textarea.value = newText;
-            
-            // Save the updated text
-            saveText();
-            
-            showStatusMessage('Context summarized and added to text field!', false);
-        } else {
-            showStatusMessage('Error: Could not find text field', true);
-        }
-    });
-}
+       // Summarize context and add to text field
+       function summarizeContext() {
+           console.log('Summarizing context...');
+           
+           // Get current context
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context for summarization:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not get context for summarization', true);
+                   return;
+               }
+               
+               const context = response && response.context;
+               if (!context) {
+                   showStatusMessage('No context available to summarize', true);
+                   return;
+               }
+               
+               // Generate summary
+               const summary = generateContextSummary(context);
+               console.log('Generated summary:', summary);
+               
+               // Add summary to text field
+               const textarea = document.getElementById('custom-text');
+               if (textarea) {
+                   const currentText = textarea.value.trim();
+                   const newText = currentText ? `${currentText}\n\n--- Context Summary ---\n${summary}` : summary;
+                   textarea.value = newText;
+                   
+                   // Save the updated text
+                   saveText();
+                   
+                   showStatusMessage('Context summarized and added to text field!', false);
+               } else {
+                   showStatusMessage('Error: Could not find text field', true);
+               }
+           });
+       }
+
+       // Generate AI response using ChatGPT
+       function generateAIResponse() {
+           console.log('Generating AI response...');
+           
+           // Get current context
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context for AI generation:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not get context for AI generation', true);
+                   return;
+               }
+               
+               const context = response && response.context;
+               if (!context) {
+                   showStatusMessage('No context available for AI generation', true);
+                   return;
+               }
+               
+               // Prepare context text
+               const contextText = prepareContextForAI(context);
+               console.log('Prepared context for AI:', contextText);
+               
+               // Open ChatGPT and send context
+               chrome.runtime.sendMessage({ 
+                   action: 'openChatGPT', 
+                   context: contextText 
+               }, (response) => {
+                   if (chrome.runtime.lastError) {
+                       console.error('Error opening ChatGPT:', chrome.runtime.lastError);
+                       showStatusMessage('Error: Could not open ChatGPT', true);
+                       return;
+                   }
+                   
+                   if (response && response.success) {
+                       showStatusMessage('ChatGPT opened! AI response will be captured automatically...', false);
+                       
+                       // Listen for AI response
+                       listenForAIResponse();
+                   } else {
+                       const errorMsg = response && response.error ? response.error : 'Unknown error';
+                       showStatusMessage(`Error: ${errorMsg}`, true);
+                       
+                       if (response && response.needsLogin) {
+                           showStatusMessage('Please log in to ChatGPT first, then try again', true);
+                       }
+                   }
+               });
+           });
+       }
+
+       // Prepare context for AI
+       function prepareContextForAI(context) {
+           let contextText = '';
+           
+           // Add page information
+           if (context.pageInfo) {
+               contextText += `Page: ${context.pageInfo.title || 'Untitled'}\n`;
+               contextText += `URL: ${context.pageInfo.url || 'Unknown'}\n`;
+               if (context.pageInfo.domain) {
+                   contextText += `Domain: ${context.pageInfo.domain}\n`;
+               }
+               contextText += '\n';
+           }
+           
+           // Add textbox information
+           if (context.textboxInfo) {
+               contextText += `Textbox Context:\n`;
+               contextText += `- Type: ${context.textboxInfo.type || 'text'}\n`;
+               if (context.textboxInfo.placeholder) {
+                   contextText += `- Placeholder: ${context.textboxInfo.placeholder}\n`;
+               }
+               if (context.textboxInfo.name) {
+                   contextText += `- Name: ${context.textboxInfo.name}\n`;
+               }
+               contextText += '\n';
+           }
+           
+           // Add conversation content
+           if (context.conversation) {
+               contextText += `Conversation:\n${context.conversation}\n\n`;
+           }
+           
+           // Add textbox context
+           if (context.textboxContext) {
+               contextText += `Additional Context:\n${context.textboxContext}\n\n`;
+           }
+           
+           return contextText.trim();
+       }
+
+       // Listen for AI response
+       function listenForAIResponse() {
+           const listener = (request, sender, sendResponse) => {
+               if (request.action === 'aiResponse') {
+                   console.log('Received AI response:', request.response);
+                   
+                   // Add AI response to text field
+                   const textarea = document.getElementById('custom-text');
+                   if (textarea) {
+                       const currentText = textarea.value.trim();
+                       const newText = currentText ? `${currentText}\n\n--- AI Response ---\n${request.response}` : request.response;
+                       textarea.value = newText;
+                       
+                       // Save the updated text
+                       saveText();
+                       
+                       showStatusMessage('AI response added to text field!', false);
+                   }
+                   
+                   // Remove listener
+                   chrome.runtime.onMessage.removeListener(listener);
+               }
+           };
+           
+           chrome.runtime.onMessage.addListener(listener);
+           
+           // Set timeout to remove listener
+           setTimeout(() => {
+               chrome.runtime.onMessage.removeListener(listener);
+           }, 60000); // 60 seconds timeout
+       }
 
 // Generate a summary from the scraped context
 function generateContextSummary(context) {
@@ -366,39 +490,21 @@ function init() {
         clearButton.addEventListener('click', clearText);
     }
     
-    // Set up context button listeners
-    const clearContextButton = document.getElementById('clear-context');
-    if (clearContextButton) {
-        clearContextButton.addEventListener('click', clearContext);
-    }
-    
-    const summarizeContextButton = document.getElementById('summarize-context');
-    if (summarizeContextButton) {
-        summarizeContextButton.addEventListener('click', summarizeContext);
-    }
-    
-    // AI Generate flow
-    const aiGenerateButton = document.getElementById('ai-generate');
-    if (aiGenerateButton) {
-        aiGenerateButton.addEventListener('click', () => {
-            showStatusMessage('Opening ChatGPT and sending context...', false);
-            chrome.runtime.sendMessage({ action: 'aiGenerateFromContext' }, (response) => {
-                if (chrome.runtime.lastError) {
-                    console.error('AI generate error:', chrome.runtime.lastError);
-                    showStatusMessage('Error: Could not start AI flow', true);
-                    return;
-                }
-                if (response && response.success) {
-                    showStatusMessage('AI response received! Check "Text to Insert" field.', false);
-                    // Reload the text to show the AI response
-                    loadSavedText();
-                } else {
-                    const errorMsg = (response && response.error) ? response.error : 'Unknown error';
-                    showStatusMessage(`AI flow failed: ${errorMsg}`, true);
-                }
-            });
-        });
-    }
+           // Set up context button listeners
+           const clearContextButton = document.getElementById('clear-context');
+           if (clearContextButton) {
+               clearContextButton.addEventListener('click', clearContext);
+           }
+           
+           const summarizeContextButton = document.getElementById('summarize-context');
+           if (summarizeContextButton) {
+               summarizeContextButton.addEventListener('click', summarizeContext);
+           }
+           
+           const aiGenerateButton = document.getElementById('ai-generate');
+           if (aiGenerateButton) {
+               aiGenerateButton.addEventListener('click', generateAIResponse);
+           }
     
     // Load saved text
     loadSavedText();
