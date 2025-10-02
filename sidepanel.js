@@ -258,6 +258,270 @@ function clearText() {
            console.log('Context displayed successfully');
        }
 
+       // Context editing functions
+       function editContext() {
+           const contextContent = document.getElementById('context-content');
+           const contextEditor = document.getElementById('context-editor');
+           const editButton = document.getElementById('edit-context');
+           const saveButton = document.getElementById('save-context');
+           const cancelButton = document.getElementById('cancel-edit');
+           
+           if (!contextContent || !contextEditor) {
+               console.error('Context editing elements not found');
+               return;
+           }
+           
+           // Get current context
+           chrome.runtime.sendMessage({ 
+               action: 'getContext' 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error getting context for editing:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not get context for editing', true);
+                   return;
+               }
+               
+               const context = response && response.context;
+               if (!context) {
+                   showStatusMessage('No context available to edit', true);
+                   return;
+               }
+               
+               // Convert context to editable text
+               const editableText = convertContextToEditableText(context);
+               
+               // Hide display, show editor
+               contextContent.style.display = 'none';
+               contextEditor.style.display = 'block';
+               contextEditor.value = editableText;
+               
+               // Show/hide buttons
+               editButton.style.display = 'none';
+               saveButton.style.display = 'inline-block';
+               cancelButton.style.display = 'inline-block';
+               
+               // Focus editor
+               contextEditor.focus();
+               
+               console.log('Context editing mode enabled');
+           });
+       }
+       
+       function saveEditedContext() {
+           const contextEditor = document.getElementById('context-editor');
+           const contextContent = document.getElementById('context-content');
+           const editButton = document.getElementById('edit-context');
+           const saveButton = document.getElementById('save-context');
+           const cancelButton = document.getElementById('cancel-edit');
+           
+           if (!contextEditor) {
+               console.error('Context editor not found');
+               return;
+           }
+           
+           const editedText = contextEditor.value.trim();
+           if (!editedText) {
+               showStatusMessage('Please enter some context text', true);
+               return;
+           }
+           
+           // Convert edited text back to context object
+           const editedContext = convertEditableTextToContext(editedText);
+           
+           // Save edited context
+           chrome.runtime.sendMessage({ 
+               action: 'addContext', 
+               context: editedContext 
+           }, (response) => {
+               if (chrome.runtime.lastError) {
+                   console.error('Error saving edited context:', chrome.runtime.lastError);
+                   showStatusMessage('Error: Could not save edited context', true);
+                   return;
+               }
+               
+               // Update display with edited context
+               displayContext(editedContext);
+               
+               // Hide editor, show display
+               contextEditor.style.display = 'none';
+               contextContent.style.display = 'block';
+               
+               // Show/hide buttons
+               editButton.style.display = 'inline-block';
+               saveButton.style.display = 'none';
+               cancelButton.style.display = 'none';
+               
+               showStatusMessage('✅ Context edited and saved successfully!', false);
+               console.log('Context edited and saved successfully');
+           });
+       }
+       
+       function cancelEditContext() {
+           const contextContent = document.getElementById('context-content');
+           const contextEditor = document.getElementById('context-editor');
+           const editButton = document.getElementById('edit-context');
+           const saveButton = document.getElementById('save-context');
+           const cancelButton = document.getElementById('cancel-edit');
+           
+           // Hide editor, show display
+           contextEditor.style.display = 'none';
+           contextContent.style.display = 'block';
+           
+           // Show/hide buttons
+           editButton.style.display = 'inline-block';
+           saveButton.style.display = 'none';
+           cancelButton.style.display = 'none';
+           
+           console.log('Context editing cancelled');
+       }
+       
+       // Convert context object to editable text
+       function convertContextToEditableText(context) {
+           let text = '';
+           
+           if (context.pageInfo) {
+               text += `=== PAGE INFO ===\n`;
+               text += `Title: ${context.pageInfo.title || 'N/A'}\n`;
+               text += `URL: ${context.pageInfo.url || 'N/A'}\n`;
+               text += `Domain: ${context.pageInfo.domain || 'N/A'}\n`;
+               text += `Time: ${context.pageInfo.timestamp || 'N/A'}\n\n`;
+           }
+           
+           if (context.textboxInfo) {
+               text += `=== TEXTBOX INFO ===\n`;
+               text += `Type: ${context.textboxInfo.type || 'N/A'}\n`;
+               text += `Placeholder: ${context.textboxInfo.placeholder || 'N/A'}\n`;
+               text += `Name: ${context.textboxInfo.name || 'N/A'}\n`;
+               text += `ID: ${context.textboxInfo.id || 'N/A'}\n\n`;
+           }
+           
+           if (context.textboxContext) {
+               text += `=== TEXTBOX CONTEXT ===\n`;
+               text += `${context.textboxContext}\n\n`;
+           }
+           
+           if (context.conversation) {
+               text += `=== CONVERSATION ===\n`;
+               text += `${context.conversation}\n\n`;
+           }
+           
+           return text.trim();
+       }
+       
+       // Convert editable text back to context object
+       function convertEditableTextToContext(text) {
+           const lines = text.split('\n');
+           const context = {
+               pageInfo: {},
+               textboxInfo: {},
+               textboxContext: '',
+               conversation: ''
+           };
+           
+           let currentSection = '';
+           let sectionContent = [];
+           
+           for (const line of lines) {
+               if (line.startsWith('=== ') && line.endsWith(' ===')) {
+                   // Process previous section
+                   if (currentSection && sectionContent.length > 0) {
+                       const content = sectionContent.join('\n').trim();
+                       switch (currentSection) {
+                           case 'PAGE INFO':
+                               parsePageInfo(content, context);
+                               break;
+                           case 'TEXTBOX INFO':
+                               parseTextboxInfo(content, context);
+                               break;
+                           case 'TEXTBOX CONTEXT':
+                               context.textboxContext = content;
+                               break;
+                           case 'CONVERSATION':
+                               context.conversation = content;
+                               break;
+                       }
+                   }
+                   
+                   // Start new section
+                   currentSection = line.replace(/=== | ===/g, '');
+                   sectionContent = [];
+               } else if (line.trim()) {
+                   sectionContent.push(line);
+               }
+           }
+           
+           // Process last section
+           if (currentSection && sectionContent.length > 0) {
+               const content = sectionContent.join('\n').trim();
+               switch (currentSection) {
+                   case 'PAGE INFO':
+                       parsePageInfo(content, context);
+                       break;
+                   case 'TEXTBOX INFO':
+                       parseTextboxInfo(content, context);
+                       break;
+                   case 'TEXTBOX CONTEXT':
+                       context.textboxContext = content;
+                       break;
+                   case 'CONVERSATION':
+                       context.conversation = content;
+                       break;
+               }
+           }
+           
+           return context;
+       }
+       
+       // Parse page info from text
+       function parsePageInfo(content, context) {
+           const lines = content.split('\n');
+           for (const line of lines) {
+               const [key, ...valueParts] = line.split(': ');
+               const value = valueParts.join(': ').trim();
+               if (value && value !== 'N/A') {
+                   switch (key.trim()) {
+                       case 'Title':
+                           context.pageInfo.title = value;
+                           break;
+                       case 'URL':
+                           context.pageInfo.url = value;
+                           break;
+                       case 'Domain':
+                           context.pageInfo.domain = value;
+                           break;
+                       case 'Time':
+                           context.pageInfo.timestamp = value;
+                           break;
+                   }
+               }
+           }
+       }
+       
+       // Parse textbox info from text
+       function parseTextboxInfo(content, context) {
+           const lines = content.split('\n');
+           for (const line of lines) {
+               const [key, ...valueParts] = line.split(': ');
+               const value = valueParts.join(': ').trim();
+               if (value && value !== 'N/A') {
+                   switch (key.trim()) {
+                       case 'Type':
+                           context.textboxInfo.type = value;
+                           break;
+                       case 'Placeholder':
+                           context.textboxInfo.placeholder = value;
+                           break;
+                       case 'Name':
+                           context.textboxInfo.name = value;
+                           break;
+                       case 'ID':
+                           context.textboxInfo.id = value;
+                           break;
+                   }
+               }
+           }
+       }
+
        // Summarize context and add to text field
        function summarizeContext() {
            console.log('Summarizing context...');
@@ -799,6 +1063,22 @@ function init() {
            const previewPromptButton = document.getElementById('preview-prompt');
            if (previewPromptButton) {
                previewPromptButton.addEventListener('click', previewAIPrompt);
+           }
+           
+           // Set up context editing button listeners
+           const editContextButton = document.getElementById('edit-context');
+           if (editContextButton) {
+               editContextButton.addEventListener('click', editContext);
+           }
+           
+           const saveContextButton = document.getElementById('save-context');
+           if (saveContextButton) {
+               saveContextButton.addEventListener('click', saveEditedContext);
+           }
+           
+           const cancelEditButton = document.getElementById('cancel-edit');
+           if (cancelEditButton) {
+               cancelEditButton.addEventListener('click', cancelEditContext);
            }
            
            // Load saved text

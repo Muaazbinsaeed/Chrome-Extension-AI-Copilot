@@ -176,9 +176,15 @@
                    
                    <div class="context-section" id="context-section" style="display: none;">
                        <h4>📋 Scraped Context</h4>
+                       <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                           <button id="edit-context" class="button smart-button" style="font-size: 10px; padding: 3px 6px; background: #FF9800;" title="Edit scraped context">✏️ Edit</button>
+                           <button id="save-context" class="button smart-button" style="font-size: 10px; padding: 3px 6px; background: #4CAF50; display: none;" title="Save edited context">💾 Save</button>
+                           <button id="cancel-edit" class="button smart-button" style="font-size: 10px; padding: 3px 6px; background: #9E9E9E; display: none;" title="Cancel editing">❌ Cancel</button>
+                       </div>
                        <div id="context-content" style="background: #f8f9fa; padding: 10px; border-radius: 4px; border: 1px solid #e9ecef; max-height: 300px; overflow-y: auto; font-size: 12px; line-height: 1.4;">
                            <div id="context-loading">Loading context...</div>
                        </div>
+                       <textarea id="context-editor" style="display: none; width: 100%; min-height: 200px; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-family: Arial, sans-serif; font-size: 12px; resize: vertical; box-sizing: border-box; margin-top: 8px;"></textarea>
                        
                        <div class="ai-settings-section" style="margin-top: 15px; padding: 12px; background: #fff3e0; border-radius: 4px; border: 1px solid #ffcc02;">
                            <h5 style="margin: 0 0 8px 0; color: #e65100; font-size: 14px;">🤖 AI Settings</h5>
@@ -202,6 +208,7 @@
                    <p><strong>How to use:</strong></p>
                    <ul>
                        <li><strong>➕ Add</strong> - Scrape conversation context from the current page</li>
+                       <li><strong>✏️ Edit</strong> - Edit scraped context before using it</li>
                        <li><strong>📝 Summarize</strong> - Generate summary from scraped context and add to text field</li>
                        <li><strong>🤖 AI Generate</strong> - Send context to ChatGPT and get AI-generated response</li>
                        <li><strong>💾 Save</strong> - Save your custom AI prompt</li>
