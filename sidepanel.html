@@ -80,6 +80,78 @@
                    font-size: 12px;
                    padding: 6px 12px;
                }
+               
+               /* Smart Button Styles */
+               .smart-button {
+                   transition: all 0.2s ease;
+                   cursor: pointer;
+                   position: relative;
+                   overflow: hidden;
+               }
+               
+               .smart-button:hover {
+                   transform: translateY(-1px);
+                   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+                   filter: brightness(1.1);
+               }
+               
+               .smart-button:active {
+                   transform: translateY(0);
+                   box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+               }
+               
+               .smart-button:disabled {
+                   opacity: 0.6;
+                   cursor: not-allowed;
+                   transform: none;
+                   box-shadow: none;
+               }
+               
+               .smart-button.loading {
+                   position: relative;
+                   color: transparent;
+               }
+               
+               .smart-button.loading::after {
+                   content: '';
+                   position: absolute;
+                   width: 12px;
+                   height: 12px;
+                   top: 50%;
+                   left: 50%;
+                   margin-left: -6px;
+                   margin-top: -6px;
+                   border: 2px solid #ffffff;
+                   border-radius: 50%;
+                   border-top-color: transparent;
+                   animation: spin 1s linear infinite;
+               }
+               
+               @keyframes spin {
+                   to { transform: rotate(360deg); }
+               }
+               
+               .smart-button.success {
+                   background: #4CAF50 !important;
+                   animation: successPulse 0.6s ease;
+               }
+               
+               .smart-button.error {
+                   background: #f44336 !important;
+                   animation: errorShake 0.6s ease;
+               }
+               
+               @keyframes successPulse {
+                   0% { transform: scale(1); }
+                   50% { transform: scale(1.05); }
+                   100% { transform: scale(1); }
+               }
+               
+               @keyframes errorShake {
+                   0%, 100% { transform: translateX(0); }
+                   25% { transform: translateX(-2px); }
+                   75% { transform: translateX(2px); }
+               }
     </style>
 </head>
 <body>
@@ -97,8 +169,8 @@
                    <div class="text-input-section">
                        <label for="custom-text"><strong>Text to Insert:</strong></label>
                        <textarea id="custom-text" placeholder="Enter the text you want to insert into textboxes...">Hello from the extension!</textarea>
-                       <button id="save-text" class="button" style="font-size: 11px; padding: 4px 8px;">💾 Save</button>
-                       <button id="clear-text" class="button" style="font-size: 11px; padding: 4px 8px;">🗑️ Clear</button>
+                       <button id="save-text" class="button smart-button" style="font-size: 11px; padding: 4px 8px;" title="Save text to storage">💾 Save</button>
+                       <button id="clear-text" class="button smart-button" style="font-size: 11px; padding: 4px 8px;" title="Clear all text">🗑️ Clear</button>
                        <div id="status-message" style="margin-top: 10px; padding: 8px; border-radius: 4px; display: none;"></div>
                    </div>
                    
@@ -113,17 +185,17 @@
                            <label for="ai-prompt" style="display: block; margin-bottom: 5px; font-size: 12px; color: #333;">AI Prompt:</label>
                            <textarea id="ai-prompt" placeholder="Enter your custom prompt for the AI..." style="width: 100%; min-height: 60px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-family: Arial, sans-serif; font-size: 12px; resize: vertical; box-sizing: border-box;">Summarize the following context and draft a reply. Give 1 reply.</textarea>
                            <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
-                               <button id="save-prompt" class="button" style="font-size: 10px; padding: 3px 6px; background: #4CAF50;">💾 Save</button>
-                               <button id="reset-prompt" class="button" style="font-size: 10px; padding: 3px 6px; background: #9E9E9E;">🔄 Reset</button>
-                               <button id="preview-prompt" class="button" style="font-size: 10px; padding: 3px 6px; background: #2196F3;">👁️ Preview</button>
+                               <button id="save-prompt" class="button smart-button" style="font-size: 10px; padding: 3px 6px; background: #4CAF50;" title="Save custom AI prompt">💾 Save</button>
+                               <button id="reset-prompt" class="button smart-button" style="font-size: 10px; padding: 3px 6px; background: #9E9E9E;" title="Reset to default prompt">🔄 Reset</button>
+                               <button id="preview-prompt" class="button smart-button" style="font-size: 10px; padding: 3px 6px; background: #2196F3;" title="Preview prompt with context">👁️ Preview</button>
                            </div>
                            <div id="prompt-status" style="margin-top: 8px; padding: 6px; border-radius: 4px; display: none; font-size: 11px;"></div>
                        </div>
                        
                        <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
-                           <button id="summarize-context" class="button" style="font-size: 11px; padding: 4px 8px; background: #9C27B0;">📝 Summarize</button>
-                           <button id="ai-generate" class="button" style="font-size: 11px; padding: 4px 8px; background: #FF5722;">🤖 AI Generate</button>
-                           <button id="clear-context" class="button" style="font-size: 11px; padding: 4px 8px;">🗑️ Clear</button>
+                           <button id="summarize-context" class="button smart-button" style="font-size: 11px; padding: 4px 8px; background: #9C27B0;" title="Generate summary from context">📝 Summarize</button>
+                           <button id="ai-generate" class="button smart-button" style="font-size: 11px; padding: 4px 8px; background: #FF5722;" title="Generate AI response with ChatGPT">🤖 AI Generate</button>
+                           <button id="clear-context" class="button smart-button" style="font-size: 11px; padding: 4px 8px;" title="Clear scraped context">🗑️ Clear</button>
                        </div>
                    </div>
                    

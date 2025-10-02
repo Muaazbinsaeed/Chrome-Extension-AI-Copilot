@@ -5,6 +5,63 @@ console.log('Side panel loaded');
 // Default AI prompt
 const DEFAULT_AI_PROMPT = 'Summarize the following context and draft a reply. Give 1 reply.';
 
+// Smart Button Management
+class SmartButton {
+    constructor(buttonId) {
+        this.button = document.getElementById(buttonId);
+        this.originalText = this.button ? this.button.textContent : '';
+        this.originalClass = this.button ? this.button.className : '';
+    }
+    
+    setLoading(text = 'Loading...') {
+        if (!this.button) return;
+        this.button.disabled = true;
+        this.button.classList.add('loading');
+        this.button.textContent = text;
+    }
+    
+    setSuccess(text = 'Success!') {
+        if (!this.button) return;
+        this.button.disabled = false;
+        this.button.classList.remove('loading');
+        this.button.classList.add('success');
+        this.button.textContent = text;
+        
+        setTimeout(() => {
+            this.reset();
+        }, 2000);
+    }
+    
+    setError(text = 'Error!') {
+        if (!this.button) return;
+        this.button.disabled = false;
+        this.button.classList.remove('loading');
+        this.button.classList.add('error');
+        this.button.textContent = text;
+        
+        setTimeout(() => {
+            this.reset();
+        }, 2000);
+    }
+    
+    reset() {
+        if (!this.button) return;
+        this.button.disabled = false;
+        this.button.className = this.originalClass;
+        this.button.textContent = this.originalText;
+    }
+    
+    setEnabled(enabled) {
+        if (!this.button) return;
+        this.button.disabled = !enabled;
+    }
+    
+    setText(text) {
+        if (!this.button) return;
+        this.button.textContent = text;
+    }
+}
+
 // Show message when button is clicked
 function showMessage() {
     const messageDiv = document.getElementById('message');
@@ -36,6 +93,9 @@ function saveText() {
     const text = textarea.value;
     console.log('Saving text:', text);
     
+    const saveButton = new SmartButton('save-text');
+    saveButton.setLoading('💾 Saving...');
+    
     // Send message to background script to save text
     chrome.runtime.sendMessage({ 
         action: 'saveInsertText', 
@@ -43,15 +103,18 @@ function saveText() {
     }, (response) => {
         if (chrome.runtime.lastError) {
             console.error('Error sending message to background:', chrome.runtime.lastError);
+            saveButton.setError('❌ Error');
             showMessage('Error: Could not communicate with background script!');
         } else if (response && response.success) {
             console.log('Text saved successfully:', text);
+            saveButton.setSuccess('✅ Saved');
             showMessage('Text saved successfully! (Using memory storage)');
             
             // Notify all content scripts about the text update
             notifyContentScripts(text);
         } else {
             console.error('Error saving text:', response);
+            saveButton.setError('❌ Error');
             const errorMsg = response && response.error ? response.error : 'Unknown error';
             showMessage(`Error saving text: ${errorMsg}`);
         }
@@ -95,12 +158,21 @@ function notifyContentScripts(text) {
     });
 }
 
-       // Clear text
-       function clearText() {
-           const textarea = document.getElementById('custom-text');
-           textarea.value = '';
-           saveText(); // Save empty text
-       }
+// Clear text
+function clearText() {
+    const textarea = document.getElementById('custom-text');
+    const clearButton = new SmartButton('clear-text');
+    
+    if (textarea.value.trim()) {
+        clearButton.setLoading('🗑️ Clearing...');
+        textarea.value = '';
+        saveText(); // Save empty text
+        clearButton.setSuccess('✅ Cleared');
+    } else {
+        clearButton.setText('Already Empty');
+        setTimeout(() => clearButton.reset(), 1500);
+    }
+}
 
        // Load and display context
        function loadContext() {
@@ -231,18 +303,23 @@ function notifyContentScripts(text) {
        function generateAIResponse() {
            console.log('Generating AI response...');
            
+           const aiGenerateButton = new SmartButton('ai-generate');
+           aiGenerateButton.setLoading('🤖 Generating...');
+           
            // Get current context
            chrome.runtime.sendMessage({ 
                action: 'getContext' 
            }, (response) => {
                if (chrome.runtime.lastError) {
                    console.error('Error getting context for AI generation:', chrome.runtime.lastError);
+                   aiGenerateButton.setError('❌ Error');
                    showStatusMessage('Error: Could not get context for AI generation', true);
                    return;
                }
                
                const context = response && response.context;
                if (!context) {
+                   aiGenerateButton.setError('❌ No Context');
                    showStatusMessage('No context available for AI generation', true);
                    return;
                }
@@ -258,17 +335,20 @@ function notifyContentScripts(text) {
                }, (response) => {
                    if (chrome.runtime.lastError) {
                        console.error('Error opening ChatGPT:', chrome.runtime.lastError);
+                       aiGenerateButton.setError('❌ Error');
                        showStatusMessage('Error: Could not open ChatGPT', true);
                        return;
                    }
                    
                    if (response && response.success) {
+                       aiGenerateButton.setText('🤖 Processing...');
                        showStatusMessage('ChatGPT opened! AI response will be captured automatically...', false);
                        
                        // Listen for AI response
                        listenForAIResponse();
                    } else {
                        const errorMsg = response && response.error ? response.error : 'Unknown error';
+                       aiGenerateButton.setError('❌ Error');
                        showStatusMessage(`Error: ${errorMsg}`, true);
                        
                        if (response && response.needsLogin) {
@@ -327,6 +407,8 @@ function notifyContentScripts(text) {
 function listenForAIResponse() {
     console.log('Setting up AI response listener...');
     
+    const aiGenerateButton = new SmartButton('ai-generate');
+    
     const listener = (request, sender, sendResponse) => {
         console.log('Received message in sidepanel:', request);
         
@@ -343,10 +425,12 @@ function listenForAIResponse() {
                 // Save the updated text
                 saveText();
                 
+                aiGenerateButton.setSuccess('✅ Complete');
                 showStatusMessage('AI response added to text field!', false);
                 console.log('AI response successfully added to text field');
             } else {
                 console.error('Textarea not found for AI response');
+                aiGenerateButton.setError('❌ Error');
                 showStatusMessage('Error: Could not find text field for AI response', true);
             }
             
@@ -361,6 +445,7 @@ function listenForAIResponse() {
     setTimeout(() => {
         console.log('Removing AI response listener due to timeout');
         chrome.runtime.onMessage.removeListener(listener);
+        aiGenerateButton.setError('❌ Timeout');
         showStatusMessage('AI response timeout - please try again', true);
     }, 60000); // 60 seconds timeout
 }
@@ -467,8 +552,8 @@ function generateContextSummary(context) {
            const prompt = aiPromptTextarea.value.trim();
            console.log('Saving AI prompt:', prompt);
            
-           // Show saving status
-           showPromptStatus('Saving prompt...', 'info');
+           const savePromptButton = new SmartButton('save-prompt');
+           savePromptButton.setLoading('💾 Saving...');
            
            // Save to storage
            chrome.runtime.sendMessage({ 
@@ -477,12 +562,15 @@ function generateContextSummary(context) {
            }, (response) => {
                if (chrome.runtime.lastError) {
                    console.error('Error saving AI prompt:', chrome.runtime.lastError);
+                   savePromptButton.setError('❌ Error');
                    showPromptStatus('Error: Could not save AI prompt', 'error');
                } else if (response && response.success) {
                    console.log('AI prompt saved successfully');
+                   savePromptButton.setSuccess('✅ Saved');
                    showPromptStatus('✅ AI prompt saved successfully!', 'success');
                } else {
                    console.error('Error saving AI prompt:', response);
+                   savePromptButton.setError('❌ Error');
                    showPromptStatus('Error: Could not save AI prompt', 'error');
                }
            });
@@ -526,9 +614,18 @@ function generateContextSummary(context) {
 
        function resetAIPrompt() {
            const aiPromptTextarea = document.getElementById('ai-prompt');
+           const resetButton = new SmartButton('reset-prompt');
+           
            if (aiPromptTextarea) {
-               aiPromptTextarea.value = DEFAULT_AI_PROMPT;
-               showPromptStatus('🔄 AI prompt reset to default', 'info');
+               if (aiPromptTextarea.value.trim() !== DEFAULT_AI_PROMPT) {
+                   resetButton.setLoading('🔄 Resetting...');
+                   aiPromptTextarea.value = DEFAULT_AI_PROMPT;
+                   resetButton.setSuccess('✅ Reset');
+                   showPromptStatus('🔄 AI prompt reset to default', 'info');
+               } else {
+                   resetButton.setText('Already Default');
+                   setTimeout(() => resetButton.reset(), 1500);
+               }
            }
        }
 
